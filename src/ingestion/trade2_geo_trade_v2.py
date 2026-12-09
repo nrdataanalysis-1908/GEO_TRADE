@@ -273,7 +273,8 @@ def gravar_metadados_ativo(cursor, info):
                 raise ValueError(f"{field} must be text without control characters")
             text_values[field] = raw
     except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError("asset metadata contains invalid numeric or text fields") from exc
+        # Preserve the field-specific validation detail for callers and logs.
+        raise ValueError(str(exc)) from exc
     agora = datetime.now(timezone.utc).isoformat()
 
     cursor.execute("""
@@ -717,6 +718,17 @@ def main():
                 )
                 conn.commit()
 
+                # Data-quality issues must be visible and must produce a
+                # non-zero process exit status for schedulers and CI callers.
+                if resultado["rejeitados"]:
+                    erros += 1
+                    print(AMARELO + f"   ⚠ {resultado['rejeitados']} candles rejeitados")
+                    print(AMARELO + f"   ⚠ Candles rejeitados: {resultado['rejeitados']}")
+                if resultado["conflitos_banco"]:
+                    erros += 1
+                    print(AMARELO + f"   ⚠ Conflitos com banco : {resultado['conflitos_banco']:>6}")
+                    print(AMARELO + f"   ⚠ Conflitos persistidos: {resultado['conflitos_banco']}")
+
                 if resultado["encontrados"] == 0:
                     sem_dados += 1
                     print(AMARELO + "   ⚠ Nenhum candle dentro do intervalo solicitado.")
@@ -730,10 +742,6 @@ def main():
 
                 print(CIANO + f"   ✓ Candles encontrados : {resultado['encontrados']:>6}")
                 print(CIANO + f"   ✓ Novos no banco      : {resultado['inseridos']:>6}")
-                if resultado["rejeitados"]:
-                    print(AMARELO + f"   ⚠ Candles rejeitados  : {resultado['rejeitados']:>6}")
-                if resultado["conflitos_banco"]:
-                    print(AMARELO + f"   ⚠ Conflitos com banco : {resultado['conflitos_banco']:>6}")
                 print(BRANCO + f"   │ Horario UTC         : {primeiro} -> {ultimo}")
                 print(BRANCO + f"   │ Maxima              : {resultado['maxima']}")
                 print(BRANCO + f"   │ Minima              : {resultado['minima']}")
