@@ -54,7 +54,7 @@ GEO_TRADE/
 │       ├── market_ingestion.py        # H1 -> features -> CSV
 │       └── trade2_geo_trade_v2.py     # M1 -> SQLite
 ├── tests/
-│   └── test_features.py
+│   └── ...                         # H1/M1 regression and data-quality tests
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
