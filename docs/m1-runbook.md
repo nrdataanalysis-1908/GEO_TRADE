@@ -107,7 +107,7 @@ A run with zero new inserts is not automatically a failure: the interval may alr
 
 ## Operational cautions
 
-- The script uses UTC−03:00 for Brasília date interpretation. Revisit this assumption if the timezone policy changes.
+- The script uses the IANA `America/Sao_Paulo` timezone for Brasília date interpretation. The UTC offset is not fixed across historical dates because the timezone database includes past daylight-saving transitions; current dates use UTC−03:00.
 - M1 candle timestamps represent bar times, not necessarily the time at which the extraction ran.
 - The current idempotent insert does not overwrite previously stored candles if a broker revises historical data.
 - A successful local run does not establish continuous availability, completeness across every broker, or trading performance.

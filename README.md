@@ -95,7 +95,7 @@ Key behaviors:
 - Validates each M1 candle before persistence: finite and positive prices, consistent OHLC bounds, and non-negative integer volume/spread fields; Boolean values and invalid records are rejected before writing to SQLite.
 - Uses a unique key on `(symbol, timeframe, timestamp_utc)` and `INSERT OR IGNORE` to make repeated imports idempotent.
 - Updates instrument metadata without replacing the main record.
-- Reports processed instruments, candles found and inserted, errors, and database totals; rejected market records can be inspected in each symbol's output.
+- Reports processed instruments, candles found and inserted, rejected-record counts, errors, and database totals. Individual rejected records are not yet persisted to a separate quarantine or audit file.
 - Can optionally open DB Browser for SQLite after execution.
 
 Examples (PowerShell):

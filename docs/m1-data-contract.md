@@ -46,7 +46,7 @@ One row per instrument, timeframe and UTC candle timestamp.
 | `spread` | MT5 spread field |
 | `real_volume` | MT5 real volume field |
 
-The natural uniqueness constraint is `(symbol, timeframe, timestamp_utc)`. The table also has indexes on `symbol`, `timestamp_utc` and `(symbol, timestamp_utc)`.
+The natural uniqueness constraint is `(symbol, timeframe, timestamp_utc)`. The table has indexes on `timestamp_utc` and `(symbol, timestamp_utc)`. The composite index's leading `symbol` column also supports symbol-only lookups; a separate symbol-only index is intentionally omitted to reduce write and storage overhead.
 
 ## Time semantics
 
