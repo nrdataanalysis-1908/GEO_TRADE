@@ -273,8 +273,11 @@ def gravar_metadados_ativo(cursor, info):
                 raise ValueError(f"{field} must be text without control characters")
             text_values[field] = raw
     except (TypeError, ValueError, OverflowError) as exc:
-        # Preserve the field-specific validation detail for callers and logs.
-        raise ValueError(str(exc)) from exc
+        # Keep a stable public error contract while retaining the invalid field
+        # and its reason for diagnostics and callers.
+        raise ValueError(
+            f"asset metadata contains invalid numeric or text fields: {exc}"
+        ) from exc
     agora = datetime.now(timezone.utc).isoformat()
 
     cursor.execute("""
