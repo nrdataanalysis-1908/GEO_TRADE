@@ -562,11 +562,17 @@ def main():
             "failed_symbols": stats["failed_symbols"],
             "rejected_rows": stats["rejected"],
         }
-        _write_json_atomically(manifest, output.with_suffix(".manifest.json"))
+        try:
+            _write_json_atomically(manifest, output.with_suffix(".manifest.json"))
+        except Exception:
+            # A CSV without its integrity manifest is not a published H1 run.
+            output.unlink(missing_ok=True)
+            raise
         print(CYAN + f"Exported {len(market)} candles to {output}")
         print(CYAN + f"Symbols with data={stats['with_data']} | without={stats['without_data']} "
                      f"| errors={stats['errors']} | rejected rows={stats['rejected']}")
-        exit_status = 1 if stats["errors"] else 0
+        # Degraded data quality is an operational failure for unattended runs.
+        exit_status = 1 if stats["errors"] or stats["rejected"] else 0
     except Exception as exc:
         print(RED + f"FATAL: {exc}")
         return 1

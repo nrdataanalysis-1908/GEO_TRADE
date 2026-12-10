@@ -46,7 +46,7 @@ def _rates():
     [
         (["GOOD"], {"GOOD": (0, None)}, "complete", 0),
         (["GOOD", "BAD"], {"GOOD": (0, None), "BAD": (0, "simulated failure")}, "partial", 1),
-        (["GOOD"], {"GOOD": (2, None)}, "degraded", 0),
+        (["GOOD"], {"GOOD": (2, None)}, "degraded", 1),
     ],
 )
 def test_h1_main_publishes_auditable_run_manifest(
