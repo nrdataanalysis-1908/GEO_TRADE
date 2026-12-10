@@ -107,7 +107,7 @@ A run with zero new inserts is not automatically a failure: the interval may alr
 
 ## Operational cautions
 
-- The script uses UTC−03:00 for Brasília date interpretation. Revisit this assumption if the timezone policy changes.
+- The script uses the IANA `America/Sao_Paulo` timezone for Brasília date interpretation. The UTC offset is not fixed across historical dates because the timezone database includes past daylight-saving transitions; current dates use UTC−03:00.
 - M1 candle timestamps represent bar times, not necessarily the time at which the extraction ran.
 - The current idempotent insert does not overwrite previously stored candles if a broker revises historical data.
 - A successful local run does not establish continuous availability, completeness across every broker, or trading performance.
@@ -145,3 +145,11 @@ Each symbol is committed independently. If the operator interrupts extraction wh
 MT5 symbol lookup, symbol selection and history-query failures count as execution errors and produce a non-zero process exit status. An empty history response is treated separately as a symbol with no data.
 
 When a timestamp already exists in SQLite, an identical candle is treated as an idempotent replay. A different OHLCV payload for the same natural key is not allowed to overwrite the stored candle; it is counted and reported as a persisted-data conflict. Review such conflicts before any controlled backfill or database correction.
+
+## Database path safety
+
+The final SQLite destination must be a regular file or a path that does not yet exist. Symbolic-link destinations and existing non-regular filesystem objects are rejected before SQLite opens the path. The CLI preserves the lexical absolute path instead of resolving the final symlink, so the guard can inspect the operator-supplied destination and avoid modifying an external target.
+
+## Cleanup before opening the database UI
+
+DB Browser is launched only when the SQLite connection and the MT5 session have both completed cleanup successfully. If either close operation fails, the process returns a non-zero status and leaves the database UI closed so that an unresolved file handle or lock is not obscured by a second process opening the database.

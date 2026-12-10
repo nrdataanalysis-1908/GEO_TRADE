@@ -26,9 +26,9 @@ One row per instrument symbol. The `symbol` column is unique.
 | `trade_tick_size` | Minimum tick size |
 | `trade_tick_value` | Tick value |
 | `volume_min`, `volume_max`, `volume_step` | Broker volume constraints |
-| `created_at` | UTC timestamp of the latest metadata upsert |
+| `created_at` | UTC timestamp of the initial metadata insertion |
 
-Metadata is inserted once and subsequently refreshed with an `ON CONFLICT(symbol) DO UPDATE` operation. Despite its name, `created_at` is refreshed on each upsert; consumers should interpret it as the last metadata synchronization timestamp.
+Metadata is inserted once and subsequently refreshed with an `ON CONFLICT(symbol) DO UPDATE` operation. The upsert deliberately does not update `created_at`; it remains the original registration timestamp. The current schema does not expose a separate last-synchronized timestamp.
 
 ### `candles`
 
@@ -38,7 +38,7 @@ One row per instrument, timeframe and UTC candle timestamp.
 |---|---|
 | `id` | Local integer primary key |
 | `timestamp_utc` | Candle opening timestamp in UTC, ISO 8601 |
-| `timestamp_brasilia` | Same instant represented at UTC−03:00 |
+| `timestamp_brasilia` | Same instant represented in the IANA `America/Sao_Paulo` timezone, including the historically applicable UTC offset |
 | `symbol` | MT5 instrument name |
 | `timeframe` | Timeframe identifier; currently `M1` |
 | `open`, `high`, `low`, `close` | OHLC prices |
@@ -46,12 +46,12 @@ One row per instrument, timeframe and UTC candle timestamp.
 | `spread` | MT5 spread field |
 | `real_volume` | MT5 real volume field |
 
-The natural uniqueness constraint is `(symbol, timeframe, timestamp_utc)`. The table also has indexes on `symbol`, `timestamp_utc` and `(symbol, timestamp_utc)`.
+The natural uniqueness constraint is `(symbol, timeframe, timestamp_utc)`. The table has indexes on `timestamp_utc` and `(symbol, timestamp_utc)`. The composite index's leading `symbol` column also supports symbol-only lookups; a separate symbol-only index is intentionally omitted to reduce write and storage overhead.
 
 ## Time semantics
 
-- The requested `--date` is interpreted as a Brasília calendar date at UTC−03:00.
-- The extraction window is the local day converted to UTC.
+- The requested `--date` is interpreted as a calendar date in the IANA `America/Sao_Paulo` timezone.
+- The extraction window is formed from consecutive local midnights and then converted to UTC. Historical daylight-saving transitions can make a local calendar day 23 or 25 hours; the current no-DST regime yields 24-hour days.
 - The interval is half-open: `[start_utc, end_utc)`. A candle exactly at the next day's boundary is excluded.
 - Timestamps are persisted as ISO 8601 strings with explicit offsets.
 - Use `timestamp_utc` for cross-market joins and chronological comparisons. Use `timestamp_brasilia` for local operational inspection.
@@ -112,3 +112,8 @@ WHERE high < MAX(open, close)
 ## Scope
 
 This contract documents the current M1 SQLite schema only. It does not imply that data lineage manifests, broker correction handling, schema migrations, retention policies or automated quality gates are already implemented.
+
+## Numeric input constraints
+
+OHLC prices and numeric instrument metadata must be real finite values. Python complex numbers and NumPy complex scalars are rejected before float conversion; their imaginary components are never silently discarded. Boolean values are also invalid for prices, counters and numeric broker metadata.
+Broker volume metadata must form a coherent constraint set. When `volume_min` is positive, `volume_max` must also be positive. Whenever `volume_max` is positive, `volume_step` must be positive even if the reported minimum is zero. `volume_min` cannot exceed `volume_max`, and `volume_step` cannot exceed the maximum. All three values remain finite and non-negative before persistence.

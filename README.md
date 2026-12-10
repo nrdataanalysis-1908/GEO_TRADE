@@ -54,7 +54,7 @@ GEO_TRADE/
 │       ├── market_ingestion.py        # H1 -> features -> CSV
 │       └── trade2_geo_trade_v2.py     # M1 -> SQLite
 ├── tests/
-│   └── test_features.py
+│   └── ...                         # H1/M1 regression and data-quality tests
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
@@ -95,7 +95,7 @@ Key behaviors:
 - Validates each M1 candle before persistence: finite and positive prices, consistent OHLC bounds, and non-negative integer volume/spread fields; Boolean values and invalid records are rejected before writing to SQLite.
 - Uses a unique key on `(symbol, timeframe, timestamp_utc)` and `INSERT OR IGNORE` to make repeated imports idempotent.
 - Updates instrument metadata without replacing the main record.
-- Reports processed instruments, candles found and inserted, errors, and database totals; rejected market records can be inspected in each symbol's output.
+- Reports processed instruments, candles found and inserted, rejected-record counts, errors, and database totals. Individual rejected records are not yet persisted to a separate quarantine or audit file.
 - Can optionally open DB Browser for SQLite after execution.
 
 Examples (PowerShell):
@@ -142,6 +142,10 @@ python -m pytest
 ```
 
 Automated tests cover chronological feature calculation, H1 schema/timestamp/duplicate quality controls, M1 OHLCV type and value validation, SQLite idempotency, and date boundaries between Brasília and UTC. Real-environment M1 extraction still depends on a locally authenticated MT5 terminal and must be tested in that environment.
+
+## Live MetaTrader 5 validation
+
+For a controlled Windows smoke test using an already authenticated desktop terminal, follow the [MT5 live validation runbook](docs/mt5-live-validation.md). The procedure uses one explicitly selected symbol and a dedicated output directory/database; it does not place orders or require credentials in CI.
 
 ## Engineering principles
 
