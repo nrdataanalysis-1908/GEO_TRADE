@@ -393,14 +393,55 @@ def collect_symbol(symbol, start, end):
         return None, 0, f"copy_rates_range: {mt5.last_error()}"
     if len(rates) == 0:
         return None, 0, None
-    clean, rejected = validate_rates(pd.DataFrame(rates))
+    raw = pd.DataFrame(rates)
+    if raw.columns.duplicated().any():
+        clean, rejected = validate_rates(raw)
+        rejection_counts = {
+            "rejected_warmup_rows": 0,
+            "rejected_requested_rows": 0,
+            "rejected_unclassified_rows": rejected,
+        }
+    else:
+        parsed_times = [_parse_integral_timestamp(value) for value in raw["time"].tolist()]
+        timestamps = [
+            pd.Timestamp(value, unit="s", tz="UTC") if value is not None else None
+            for value in parsed_times
+        ]
+        warmup_mask = [
+            timestamp is not None
+            and pd.Timestamp(warmup_start) <= timestamp < pd.Timestamp(start)
+            for timestamp in timestamps
+        ]
+        requested_mask = [
+            timestamp is not None
+            and pd.Timestamp(start) <= timestamp < pd.Timestamp(end)
+            for timestamp in timestamps
+        ]
+        unclassified_count = len(raw) - sum(warmup_mask) - sum(requested_mask)
+        warmup_clean, warmup_rejected = validate_rates(raw.loc[warmup_mask].copy())
+        requested_clean, requested_rejected = validate_rates(raw.loc[requested_mask].copy())
+        clean_frames = [frame for frame in (warmup_clean, requested_clean) if not frame.empty]
+        clean = (
+            pd.concat(clean_frames, ignore_index=True).sort_values("time", kind="stable")
+            if clean_frames else raw.iloc[0:0].copy()
+        )
+        rejection_counts = {
+            "rejected_warmup_rows": warmup_rejected,
+            "rejected_requested_rows": requested_rejected,
+            "rejected_unclassified_rows": unclassified_count,
+        }
+    rejected = sum(rejection_counts.values())
     if clean.empty:
-        return None, rejected, "All bars failed OHLC validation"
+        return None, {"rejected_rows": rejected, **rejection_counts}, "All bars failed OHLC validation"
     featured = add_features(clean, symbol)
     mask = (featured["timestamp_utc"] >= pd.Timestamp(start)) & (
         featured["timestamp_utc"] < pd.Timestamp(end))
     result = featured.loc[mask].copy()
-    return (result if not result.empty else None), rejected, None
+    return (
+        result if not result.empty else None,
+        {"rejected_rows": rejected, **rejection_counts},
+        None,
+    )
 
 
 
@@ -483,6 +524,7 @@ def main():
     exit_status = 1
     frames, stats = [], {
         "with_data": 0, "without_data": 0, "errors": 0, "rejected": 0,
+        "rejected_warmup": 0, "rejected_requested": 0, "rejected_unclassified": 0,
         "failed_symbols": [],
     }
     try:
@@ -511,7 +553,15 @@ def main():
         for i, symbol in enumerate(symbols, 1):
             try:
                 frame, rejected, error = collect_symbol(symbol, start, end)
-                stats["rejected"] += rejected
+                if isinstance(rejected, dict):
+                    stats["rejected"] += rejected["rejected_rows"]
+                    stats["rejected_warmup"] += rejected["rejected_warmup_rows"]
+                    stats["rejected_requested"] += rejected["rejected_requested_rows"]
+                    stats["rejected_unclassified"] += rejected["rejected_unclassified_rows"]
+                else:
+                    # Compatibility for callers/tests that provide the legacy integer count.
+                    stats["rejected"] += rejected
+                    stats["rejected_requested"] += rejected
                 if error:
                     stats["errors"] += 1
                     stats["failed_symbols"].append(symbol)
@@ -561,6 +611,9 @@ def main():
             "symbols_with_errors": stats["errors"],
             "failed_symbols": stats["failed_symbols"],
             "rejected_rows": stats["rejected"],
+            "rejected_warmup_rows": stats["rejected_warmup"],
+            "rejected_requested_rows": stats["rejected_requested"],
+            "rejected_unclassified_rows": stats["rejected_unclassified"],
         }
         try:
             _write_json_atomically(manifest, output.with_suffix(".manifest.json"))

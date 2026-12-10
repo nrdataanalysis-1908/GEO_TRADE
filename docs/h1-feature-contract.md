@@ -7,6 +7,8 @@ Este documento registra as convenções numéricas e os invariantes do fluxo H1 
 - A ingestão solicita uma janela de aquecimento de 14 dias corridos antes do dia UTC solicitado.
 - A janela anterior fornece contexto para indicadores recursivos, inclusive em períodos que atravessam fins de semana sem negociação.
 - A exportação final é filtrada novamente para o dia UTC solicitado, sem incluir candles da janela de aquecimento.
+- As rejeições são contabilizadas separadamente: `rejected_warmup_rows` para candles anteriores ao início solicitado e `rejected_requested_rows` para candles dentro do intervalo exportável.
+- Timestamps inválidos ou registros fora do intervalo consultado são contabilizados em `rejected_unclassified_rows`; o total `rejected_rows` permanece a soma das três categorias.
 - O último candle H1 pode ainda estar em formação; sua presença não deve ser interpretada como candle fechado.
 
 ## Validação da entrada
