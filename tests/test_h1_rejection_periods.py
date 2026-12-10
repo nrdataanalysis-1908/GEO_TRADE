@@ -59,7 +59,7 @@ def test_collect_symbol_separates_warmup_and_requested_rejections(monkeypatch):
 
     assert error is None
     assert frame is not None
-    assert len(frame) == 19
+    assert len(frame) == 20
     assert rejected == {
         "rejected_rows": 3,
         "rejected_warmup_rows": 1,
