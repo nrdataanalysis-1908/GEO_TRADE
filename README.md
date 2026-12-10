@@ -143,6 +143,10 @@ python -m pytest
 
 Automated tests cover chronological feature calculation, H1 schema/timestamp/duplicate quality controls, M1 OHLCV type and value validation, SQLite idempotency, and date boundaries between Brasília and UTC. Real-environment M1 extraction still depends on a locally authenticated MT5 terminal and must be tested in that environment.
 
+## Live MetaTrader 5 validation
+
+For a controlled Windows smoke test using an already authenticated desktop terminal, follow the [MT5 live validation runbook](docs/mt5-live-validation.md). The procedure uses one explicitly selected symbol and a dedicated output directory/database; it does not place orders or require credentials in CI.
+
 ## Engineering principles
 
 - Explicit UTC timestamps and documented time-zone conversion.
