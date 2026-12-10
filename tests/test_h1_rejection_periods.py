@@ -1,7 +1,4 @@
 from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
-
-import numpy as np
 import pandas as pd
 
 import src.ingestion.market_ingestion as h1

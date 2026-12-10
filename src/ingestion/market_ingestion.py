@@ -394,7 +394,7 @@ def collect_symbol(symbol, start, end):
     if len(rates) == 0:
         return None, 0, None
     raw = pd.DataFrame(rates)
-    if raw.columns.duplicated().any():
+    if raw.columns.duplicated().any() or "time" not in raw.columns:
         clean, rejected = validate_rates(raw)
         rejection_counts = {
             "rejected_warmup_rows": 0,
