@@ -440,7 +440,7 @@ def collect_symbol(symbol, start, end):
             and pd.Timestamp(start) <= timestamp < pd.Timestamp(end)
             for timestamp in timestamps
         ]
-        unclassified_count = len(raw) - sum(warmup_mask) - sum(requested_mask)
+        unclassified_count = sum(timestamp is None for timestamp in parsed_times)
         warmup_clean, warmup_rejected = validate_rates(raw.loc[warmup_mask].copy())
         requested_clean, requested_rejected = validate_rates(raw.loc[requested_mask].copy())
         clean_frames = [frame for frame in (warmup_clean, requested_clean) if not frame.empty]
