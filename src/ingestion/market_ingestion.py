@@ -26,6 +26,29 @@ TIMEFRAME = getattr(mt5, "TIMEFRAME_H1", None)
 TIMEFRAME_NAME = "H1"
 # Fourteen calendar days retain enough H1 history across FX weekend closures for EMA(26) warm-up.
 WARMUP_HOURS = 14 * 24
+
+
+class RejectionCounts(int):
+    """Integer-compatible rejection total with period-level diagnostics."""
+
+    def __new__(
+        cls,
+        rejected_warmup_rows=0,
+        rejected_requested_rows=0,
+        rejected_unclassified_rows=0,
+    ):
+        total = (
+            rejected_warmup_rows
+            + rejected_requested_rows
+            + rejected_unclassified_rows
+        )
+        instance = int.__new__(cls, total)
+        instance.rejected_warmup_rows = rejected_warmup_rows
+        instance.rejected_requested_rows = rejected_requested_rows
+        instance.rejected_unclassified_rows = rejected_unclassified_rows
+        return instance
+
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -432,14 +455,14 @@ def collect_symbol(symbol, start, end):
         }
     rejected = sum(rejection_counts.values())
     if clean.empty:
-        return None, {"rejected_rows": rejected, **rejection_counts}, "All bars failed OHLC validation"
+        return None, RejectionCounts(**rejection_counts), "All bars failed OHLC validation"
     featured = add_features(clean, symbol)
     mask = (featured["timestamp_utc"] >= pd.Timestamp(start)) & (
         featured["timestamp_utc"] < pd.Timestamp(end))
     result = featured.loc[mask].copy()
     return (
         result if not result.empty else None,
-        {"rejected_rows": rejected, **rejection_counts},
+        RejectionCounts(**rejection_counts),
         None,
     )
 
@@ -553,11 +576,11 @@ def main():
         for i, symbol in enumerate(symbols, 1):
             try:
                 frame, rejected, error = collect_symbol(symbol, start, end)
-                if isinstance(rejected, dict):
-                    stats["rejected"] += rejected["rejected_rows"]
-                    stats["rejected_warmup"] += rejected["rejected_warmup_rows"]
-                    stats["rejected_requested"] += rejected["rejected_requested_rows"]
-                    stats["rejected_unclassified"] += rejected["rejected_unclassified_rows"]
+                if isinstance(rejected, RejectionCounts):
+                    stats["rejected"] += rejected
+                    stats["rejected_warmup"] += rejected.rejected_warmup_rows
+                    stats["rejected_requested"] += rejected.rejected_requested_rows
+                    stats["rejected_unclassified"] += rejected.rejected_unclassified_rows
                 else:
                     # Compatibility for callers/tests that provide the legacy integer count.
                     stats["rejected"] += rejected
