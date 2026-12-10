@@ -25,3 +25,19 @@ jobs:
         run: python -m pip install -r requirements-test.txt
       - name: Run unit tests
         run: python -m pytest -q
+
+  windows-tests:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install cross-platform test dependencies
+        run: python -m pip install -r requirements-test.txt
+      - name: Run unit tests on Windows
+        run: python -m pytest -q
