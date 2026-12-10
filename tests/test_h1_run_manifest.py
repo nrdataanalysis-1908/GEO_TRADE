@@ -105,3 +105,32 @@ def test_atomic_manifest_preserves_previous_file_when_payload_is_not_strict_json
 
     assert destination.read_text(encoding="utf-8") == '{"previous": true}\n'
     assert not list(tmp_path.glob(".run.manifest.json.*.tmp"))
+
+
+
+def test_h1_main_removes_csv_when_manifest_publication_fails(monkeypatch, tmp_path):
+    terminal = _ManifestTerminal(["GOOD"])
+    featured = add_features(_rates(), "GOOD")
+    monkeypatch.setattr(h1, "mt5", terminal)
+    monkeypatch.setattr(
+        h1,
+        "parse_args",
+        lambda: Namespace(
+            date="2026-11-03",
+            symbols=None,
+            terminal_path="unused",
+            output_dir=tmp_path,
+        ),
+    )
+    monkeypatch.setattr(
+        h1, "collect_symbol", lambda symbol, start, end: (featured, 0, None)
+    )
+
+    def fail_manifest(*args, **kwargs):
+        raise OSError("simulated manifest publication failure")
+
+    monkeypatch.setattr(h1, "_write_json_atomically", fail_manifest)
+
+    assert h1.main() == 1
+    assert list(tmp_path.glob("GEO_TRADE_MARKET_H1_DAY_20261103_*.csv")) == []
+    assert list(tmp_path.glob("*.manifest.json")) == []
