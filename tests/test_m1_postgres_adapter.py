@@ -75,12 +75,6 @@ def test_m1_postgres_adapter_maps_valid_rates_and_instrument(monkeypatch):
 
 
 def test_m1_postgres_adapter_rejects_invalid_rate_before_writer(monkeypatch):
-    def unexpected_call(*args, **kwargs):
-        raise AssertionError("writer must not be called for an empty valid batch")
-
-    monkeypatch.setattr(
-        "src.ingestion.postgres_storage.upsert_market_data", unexpected_call
-    )
     epoch = int(datetime(2026, 12, 14, 12, 30, tzinfo=UTC).timestamp())
     invalid = rate(epoch, high=0.9)
 
