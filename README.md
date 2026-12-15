@@ -26,7 +26,7 @@ GEO_TRADE is an evolving engineering project focused on market-data ingestion, d
 
 The workflows address different research needs and have independent entry points and output formats.
 
-> Scope transparency: MT5 ingestion, H1 feature calculation, CSV export, M1 persistence in SQLite, and a read-only FastAPI service with SQLite and PostgreSQL adapters are implemented. The canonical Supabase/PostgreSQL schema is defined but has not been applied to a hosted project. A first transactional PostgreSQL writer with UTC/future-time validation, immutable candle keys, and ingestion-run provenance is implemented as an isolated adapter. Explicit backend configuration (SQLite by default; PostgreSQL only when deliberately selected with a DSN) is now available as a separate foundation module. The M1/H1 workers are not yet wired to this selector or writer; real PostgreSQL integration tests, unified serving, dashboards, strategy backtesting, machine learning, and broker order execution remain on the development roadmap.
+> Scope transparency: MT5 ingestion, H1 feature calculation, CSV export, M1 persistence in SQLite, and a read-only FastAPI service with SQLite and PostgreSQL adapters are implemented. The canonical Supabase/PostgreSQL schema is defined but has not been applied to a hosted project. A first transactional PostgreSQL writer with UTC/future-time validation, immutable candle keys, and ingestion-run provenance is implemented as an isolated adapter. Explicit backend configuration (SQLite by default; PostgreSQL only when deliberately selected with a DSN) is now available as a separate foundation module. The M1 worker now supports explicit opt-in PostgreSQL persistence through the canonical writer; SQLite remains the default. H1 still exports CSV and is not yet wired to PostgreSQL. Real PostgreSQL integration tests, unified serving, dashboards, strategy backtesting, machine learning, and broker order execution remain on the development roadmap.
 
 ## Platform architecture
 
@@ -92,7 +92,7 @@ Both adapters enforce read-only access; PostgreSQL uses a dedicated reader role 
 
 ## Ingestion storage selection (foundation)
 
-The storage selector is intentionally not activated by either worker yet. It preserves SQLite as the default and refuses implicit backend switching:
+The storage selector preserves SQLite as the default and refuses implicit backend switching. The M1 worker consumes this setting; the H1 worker does not yet:
 
 ```powershell
 # Default behavior: existing SQLite workflow
@@ -101,7 +101,7 @@ $env:GEO_TRADE_STORAGE_BACKEND = "postgresql"
 $env:GEO_TRADE_DATABASE_URL = "postgresql://..."
 ```
 
-`load_storage_config()` validates the selection and `connect_postgres()` opens a writer connection only for an explicit PostgreSQL configuration. Do not put a DSN in source control or share it in chat. This foundation does not yet route M1/H1 records to PostgreSQL; both collectors retain their existing CSV/SQLite behavior until worker-level integration and real PostgreSQL tests are complete.
+`load_storage_config()` validates the selection and `connect_postgres()` opens a writer connection only for an explicit PostgreSQL configuration. Do not put a DSN in source control or share it in chat. For M1, set both variables before running the existing worker command; the worker then persists each symbol as a transaction through the canonical writer. If either variable is absent, M1 retains its original SQLite behavior. H1 remains CSV-only pending its own adapter and validation.
 
 ## H1 workflow: features and CSV
 
@@ -125,9 +125,9 @@ python -m src.ingestion.market_ingestion --date 2026-08-21 --symbols EURUSD GBPU
 
 Indicators are descriptive features, not trading signals or evidence of predictive performance. The latest H1 candle may still be forming.
 
-## M1 workflow: historical candles and SQLite
+## M1 workflow: historical candles and SQLite/PostgreSQL
 
-The M1 entry point is `src/ingestion/trade2_geo_trade_v2.py`. It stores raw one-minute candle fields in OHLCV format and instrument metadata; it does not calculate technical indicators.
+The M1 entry point is `src/ingestion/trade2_geo_trade_v2.py`. It stores raw one-minute candle fields in OHLCV format and instrument metadata; it does not calculate technical indicators. SQLite remains the default. PostgreSQL is selected only when `GEO_TRADE_STORAGE_BACKEND=postgresql` and `GEO_TRADE_DATABASE_URL` are both explicitly configured. The PostgreSQL path applies the same candle validation, preserves source timestamps without clock shifting, and delegates atomic persistence and immutable-key conflict checks to the canonical writer.
 
 Key behaviors:
 
@@ -135,10 +135,10 @@ Key behaviors:
 - Converts local-day boundaries to UTC and applies a half-open interval: `[start, end)`.
 - Stores timestamps in UTC and Brasília time for each candle.
 - Validates each M1 candle before persistence: finite and positive prices, consistent OHLC bounds, and non-negative integer volume/spread fields; Boolean values and invalid records are rejected before writing to SQLite.
-- Uses a unique key on `(symbol, timeframe, timestamp_utc)` and `INSERT OR IGNORE` to make repeated imports idempotent.
+- Uses a unique key on `(symbol, timeframe, timestamp_utc)`; SQLite uses `INSERT OR IGNORE`, while PostgreSQL uses transactional upsert with exact replay detection and rejects conflicting OHLCV values.
 - Updates instrument metadata without replacing the main record.
 - Reports processed instruments, candles found and inserted, rejected-record counts, errors, and database totals. Individual rejected records are not yet persisted to a separate quarantine or audit file.
-- Can optionally open DB Browser for SQLite after execution.
+- Can optionally open DB Browser for SQLite after execution when SQLite is selected. PostgreSQL runs do not create or open a local SQLite database.
 
 Examples (PowerShell):
 
@@ -183,7 +183,7 @@ If script activation is restricted, invoke the virtual environment's interpreter
 python -m pytest
 ```
 
-Automated tests cover chronological feature calculation, H1 schema/timestamp/duplicate quality controls, M1 OHLCV type and value validation, SQLite idempotency, date boundaries between Brasília and UTC, and the read-only API contract. Real-environment M1 extraction still depends on a locally authenticated MT5 terminal and must be tested in that environment.
+Automated tests cover chronological feature calculation, H1 schema/timestamp/duplicate quality controls, M1 OHLCV type and value validation, SQLite idempotency, M1-to-PostgreSQL payload mapping and UTC filtering, backend configuration, date boundaries between Brasília and UTC, and the read-only API contract. The PostgreSQL writer is covered by unit tests with a fake connection; a real PostgreSQL service integration test remains outstanding. Real-environment M1 extraction still depends on a locally authenticated MT5 terminal and must be tested in that environment.
 
 ## Live MetaTrader 5 validation
 
