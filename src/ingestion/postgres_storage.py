@@ -79,12 +79,16 @@ def normalize_candle(
     if high < max(opening, low, close) or low > min(opening, high, close):
         raise InvalidMarketData("OHLC relationship is invalid")
 
+    source = candle.get("source") or "MetaTrader5"
+    if not isinstance(source, str) or not source.strip() or len(source) > 32:
+        raise InvalidMarketData("source must be a non-empty string of at most 32 characters")
+
     return (
         symbol, timeframe, timestamp, opening, high, low, close,
         _integer(candle["tick_volume"], "tick_volume"),
         _integer(candle["spread"], "spread"),
         _integer(candle["real_volume"], "real_volume"),
-        str(candle.get("source") or "MetaTrader5"),
+        source.strip(),
     )
 
 
@@ -103,6 +107,13 @@ def upsert_market_data(
     Existing candle keys are immutable: exact replays are ignored, while any
     OHLCV disagreement aborts the complete transaction.
     """
+    if not isinstance(provider, str) or not provider.strip() or len(provider) > 32:
+        raise InvalidMarketData("provider must be a non-empty string of at most 32 characters")
+    if source_server is not None and (
+        not isinstance(source_server, str) or not source_server.strip() or len(source_server) > 128
+    ):
+        raise InvalidMarketData("source_server must be null or a non-empty string of at most 128 characters")
+
     normalized = [
         normalize_candle(
             candle, observed_at=observed_at, future_tolerance=future_tolerance
