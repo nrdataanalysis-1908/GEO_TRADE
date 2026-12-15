@@ -238,7 +238,17 @@ def upsert_market_data(
                         f"{len(conflicts)} existing candle key(s) contain different OHLCV values"
                     )
 
+            cursor.execute(
+                """
+                UPDATE public.ingestion_runs
+                SET finished_at = %s, status = 'succeeded', candles_inserted = %s
+                WHERE id = %s
+                """,
+                (_aware_utc(observed_at, "observed_at"), max(inserted, 0), run_id),
+            )
+
     return {
+        "ingestion_run_id": str(run_id),
         "instruments_upserted": len(instrument_rows),
         "candles_received": len(normalized),
         "candles_inserted": max(inserted, 0),
