@@ -215,6 +215,21 @@ def preparar_banco(db_path):
 
         CREATE INDEX IF NOT EXISTS idx_candles_symbol_time
             ON candles(symbol, timestamp_utc);
+
+        CREATE TABLE IF NOT EXISTS ingestion_runs (
+            id TEXT PRIMARY KEY,
+            symbol TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            started_at TEXT NOT NULL,
+            finished_at TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('succeeded', 'failed')),
+            candles_received INTEGER NOT NULL DEFAULT 0,
+            candles_inserted INTEGER NOT NULL DEFAULT 0,
+            candles_rejected INTEGER NOT NULL DEFAULT 0,
+            error_count INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_sqlite_ingestion_runs_started_at
+            ON ingestion_runs(started_at);
     """)
     # The composite index already supports symbol-only lookups through its
     # leading column; keeping both indexes adds write and storage overhead.
@@ -827,7 +842,24 @@ def main():
 
                 if len(rates) == 0:
                     sem_dados += 1
-                    if conn is not None:
+                    observed_at = datetime.now(timezone.utc)
+                    if storage_config.backend == "postgresql":
+                        # Persist provenance even when MT5 returned no bars.
+                        persistir_m1_postgres(
+                            postgres_connection, info, rates, inicio_utc, fim_utc
+                        )
+                    else:
+                        # Keep an auditable zero-candle run without creating fake candles.
+                        run_id = str(__import__("uuid").uuid4())
+                        observed_iso = observed_at.isoformat()
+                        cursor.execute(
+                            """INSERT INTO ingestion_runs (
+                                id, symbol, provider, started_at, finished_at,
+                                status, candles_received, candles_inserted,
+                                candles_rejected, error_count
+                            ) VALUES (?, ?, ?, ?, ?, 'succeeded', 0, 0, 0, 0)""",
+                            (run_id, symbol, "MetaTrader5", observed_iso, observed_iso),
+                        )
                         conn.commit()
                     continue
 
