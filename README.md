@@ -47,9 +47,13 @@ GEO_TRADE/
 │   └── exports/                       # Generated files (ignored by Git)
 ├── docs/
 │   ├── architecture.md
+│   ├── platform-api-contract.md
+│   ├── research-publication-contract.md
 │   └── assets/
 │       └── geo-trade-architecture.svg
 ├── src/
+│   ├── api/
+│   │   └── main.py                   # Read-only FastAPI endpoints
 │   └── ingestion/
 │       ├── market_ingestion.py        # H1 -> features -> CSV
 │       └── trade2_geo_trade_v2.py     # M1 -> SQLite
@@ -58,6 +62,7 @@ GEO_TRADE/
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
+├── requirements-api.txt
 └── README.md
 ```
 
@@ -188,7 +193,9 @@ For a controlled Windows smoke test using an already authenticated desktop termi
 - [ ] Automated integration test with an active MT5 terminal.
 - [ ] Structured logging, execution metadata, and ingestion checkpoints.
 - [ ] Database migrations and retention strategy.
-- [x] Initial read-only API over the M1 SQLite store.\n- [ ] PostgreSQL/Supabase adapter, schema migrations, and unified H1/M1 data contracts.\n- [ ] Lovable analytics dashboard and public research publication workflow.
+- [x] Initial read-only API over the M1 SQLite store.
+- [ ] PostgreSQL/Supabase adapter, schema migrations, and unified H1/M1 data contracts.
+- [ ] Lovable analytics dashboard and public research publication workflow.
 - [ ] Backtesting with fees, spread, slippage, and walk-forward evaluation.
 - [ ] Machine-learning experiments with leakage controls, model tracking, and drift monitoring.
 
