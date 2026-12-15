@@ -26,7 +26,7 @@ GEO_TRADE is an evolving engineering project focused on market-data ingestion, d
 
 The workflows address different research needs and have independent entry points and output formats.
 
-> Scope transparency: MT5 ingestion, H1 feature calculation, CSV export, and M1 persistence in SQLite are implemented. API services, dashboards, strategy backtesting, machine learning, and broker order execution remain on the development roadmap.
+> Scope transparency: MT5 ingestion, H1 feature calculation, CSV export, M1 persistence in SQLite, and an initial read-only FastAPI service for SQLite market data are implemented. PostgreSQL/Supabase persistence, unified H1/M1 serving, dashboards, strategy backtesting, machine learning, and broker order execution remain on the development roadmap.
 
 ## Platform architecture
 
@@ -35,9 +35,9 @@ The workflows address different research needs and have independent entry points
 | Market data | MetaTrader 5 terminal | Implemented |
 | Ingestion and quality | H1/M1 extraction, OHLC validation, deduplication, and H1 feature engineering | Initial implementation |
 | Storage and consumption | CSV exports and SQLite persistence | Implemented |
-| Quantitative research and operations | Backtesting, model validation, API, dashboard, and observability | Planned |
+| Quantitative research and operations | Read-only API foundation; backtesting, model validation, dashboard, and observability | Initial API implementation |
 
-See the [architecture notes](docs/architecture.md) and the [SVG diagram](docs/assets/geo-trade-architecture.svg).
+See the [architecture notes](docs/architecture.md), [platform API contract](docs/platform-api-contract.md), [research publication contract](docs/research-publication-contract.md), and the [SVG diagram](docs/assets/geo-trade-architecture.svg).
 
 ## Repository structure
 
@@ -60,6 +60,28 @@ GEO_TRADE/
 ├── requirements.txt
 └── README.md
 ```
+
+## Read-only API foundation
+
+The initial API is a read-only adapter over the existing M1 SQLite schema. It does not connect to MetaTrader 5, execute orders, or expose account metadata.
+
+Install the API runtime dependencies and configure the path to an existing market database:
+
+```powershell
+python -m pip install -r requirements-api.txt
+$env:GEO_TRADE_DB_PATH = "C:\path\to\geo_trade_completo.db"
+$env:GEO_TRADE_CORS_ORIGINS = "https://your-lovable-domain.example"
+python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
+```
+
+Initial endpoints:
+
+- `GET /health/live` — process liveness.
+- `GET /health/ready` — read-store and schema readiness.
+- `GET /v1/market/instruments` — instruments represented in the SQLite candle store.
+- `GET /v1/market/candles?symbol=EURUSD&timeframe=M1&limit=500` — bounded candle query; optional timezone-aware `start` and `end` use UTC half-open intervals.
+
+The API opens SQLite in read-only mode, caps candle responses at 5,000 rows, and rejects naive timestamps. Configure explicit CORS origins for the deployed frontend. Do not expose a local development server directly to the public internet. The current adapter serves M1 data in SQLite; PostgreSQL/Supabase integration and unified H1/M1 publication are subsequent milestones.
 
 ## H1 workflow: features and CSV
 
@@ -141,7 +163,7 @@ If script activation is restricted, invoke the virtual environment's interpreter
 python -m pytest
 ```
 
-Automated tests cover chronological feature calculation, H1 schema/timestamp/duplicate quality controls, M1 OHLCV type and value validation, SQLite idempotency, and date boundaries between Brasília and UTC. Real-environment M1 extraction still depends on a locally authenticated MT5 terminal and must be tested in that environment.
+Automated tests cover chronological feature calculation, H1 schema/timestamp/duplicate quality controls, M1 OHLCV type and value validation, SQLite idempotency, date boundaries between Brasília and UTC, and the read-only API contract. Real-environment M1 extraction still depends on a locally authenticated MT5 terminal and must be tested in that environment.
 
 ## Live MetaTrader 5 validation
 
@@ -166,7 +188,7 @@ For a controlled Windows smoke test using an already authenticated desktop termi
 - [ ] Automated integration test with an active MT5 terminal.
 - [ ] Structured logging, execution metadata, and ingestion checkpoints.
 - [ ] Database migrations and retention strategy.
-- [ ] API and analytics dashboard.
+- [x] Initial read-only API over the M1 SQLite store.\n- [ ] PostgreSQL/Supabase adapter, schema migrations, and unified H1/M1 data contracts.\n- [ ] Lovable analytics dashboard and public research publication workflow.
 - [ ] Backtesting with fees, spread, slippage, and walk-forward evaluation.
 - [ ] Machine-learning experiments with leakage controls, model tracking, and drift monitoring.
 
