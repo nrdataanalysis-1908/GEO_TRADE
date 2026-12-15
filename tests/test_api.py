@@ -1,9 +1,9 @@
 import sqlite3
-from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
+from src.api import main as api
 from src.api.main import app
 
 
@@ -103,12 +103,18 @@ def test_invalid_candle_filters_are_rejected(client, params):
     assert response.status_code == 422
 
 
-def test_api_opens_database_read_only(client, tmp_path, monkeypatch):
-    database = tmp_path / "market.db"
-    monkeypatch.setenv("GEO_TRADE_DB_PATH", str(database))
+def test_api_uses_read_only_sqlite_connection(client, monkeypatch):
+    original_connect = api.sqlite3.connect
+    captured = {}
+
+    def track_connection(database, *args, **kwargs):
+        captured["database"] = database
+        captured["uri"] = kwargs.get("uri")
+        return original_connect(database, *args, **kwargs)
+
+    monkeypatch.setattr(api.sqlite3, "connect", track_connection)
     response = client.get("/v1/market/candles", params={"symbol": "EURUSD"})
+
     assert response.status_code == 200
-    connection = sqlite3.connect(database)
-    with pytest.raises(sqlite3.OperationalError):
-        connection.execute("INSERT INTO ativos (symbol) VALUES ('GBPUSD')")
-    connection.close()
+    assert captured["uri"] is True
+    assert captured["database"].endswith("?mode=ro")
