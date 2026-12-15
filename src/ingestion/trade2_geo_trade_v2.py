@@ -797,7 +797,7 @@ def main():
             symbol = info.name
             processados += 1
 
-            print(
+            linha_ativo = (
                 AZUL + f"[{indice:04d}/{total_ativos:04d}] "
                 + CIANO + f"{symbol:<18}"
                 + BRANCO + f" | {TIMEFRAME_NOME} | {data_alvo:%d/%m/%Y}"
@@ -806,6 +806,7 @@ def main():
             try:
                 if not mt5.symbol_select(symbol, True):
                     erros += 1
+                    print(linha_ativo)
                     print(AMARELO + f"   ⚠ Nao foi possivel selecionar: {mt5.last_error()}")
                     continue
 
@@ -818,6 +819,7 @@ def main():
 
                 if rates is None:
                     erros += 1
+                    print(linha_ativo)
                     print(AMARELO + f"   ⚠ MT5 nao retornou historico: {mt5.last_error()}")
                     if conn is not None:
                         conn.rollback()
@@ -825,10 +827,11 @@ def main():
 
                 if len(rates) == 0:
                     sem_dados += 1
-                    print(AMARELO + "   ⚠ Nenhum candle disponivel para o periodo.")
                     if conn is not None:
                         conn.commit()
                     continue
+
+                print(linha_ativo)
 
                 if storage_config.backend == "postgresql":
                     resultado = persistir_m1_postgres(
@@ -844,16 +847,13 @@ def main():
                 # non-zero process exit status for schedulers and CI callers.
                 if resultado["rejeitados"]:
                     erros += 1
-                    print(AMARELO + f"   ⚠ {resultado['rejeitados']} candles rejeitados")
                     print(AMARELO + f"   ⚠ Candles rejeitados: {resultado['rejeitados']}")
                 if resultado["conflitos_banco"]:
                     erros += 1
-                    print(AMARELO + f"   ⚠ Conflitos com banco : {resultado['conflitos_banco']:>6}")
-                    print(AMARELO + f"   ⚠ Conflitos persistidos: {resultado['conflitos_banco']}")
+                    print(AMARELO + f"   ⚠ Conflitos com banco: {resultado['conflitos_banco']}")
 
                 if resultado["encontrados"] == 0:
                     sem_dados += 1
-                    print(AMARELO + "   ⚠ Nenhum candle dentro do intervalo solicitado.")
                     continue
 
                 com_dados += 1
@@ -873,6 +873,7 @@ def main():
                 if conn is not None:
                     conn.rollback()
                 erros += 1
+                print(linha_ativo)
                 print(VERMELHO + f"   ✗ ERRO NO ATIVO {symbol}: {erro_ativo}")
             finally:
                 # Keep the per-symbol throttle even when a branch uses continue.
