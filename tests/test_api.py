@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from src.api import main as api
+from src.api import storage
 from src.api.main import app
 
 
@@ -46,6 +46,7 @@ def client(tmp_path, monkeypatch):
     )
     connection.commit()
     connection.close()
+    monkeypatch.delenv("GEO_TRADE_DATABASE_URL", raising=False)
     monkeypatch.setenv("GEO_TRADE_DB_PATH", str(database))
     with TestClient(app) as test_client:
         yield test_client
@@ -53,6 +54,7 @@ def client(tmp_path, monkeypatch):
 
 def test_liveness_does_not_require_database_configuration(monkeypatch):
     monkeypatch.delenv("GEO_TRADE_DB_PATH", raising=False)
+    monkeypatch.delenv("GEO_TRADE_DATABASE_URL", raising=False)
     with TestClient(app) as client:
         response = client.get("/health/live")
     assert response.status_code == 200
@@ -104,7 +106,7 @@ def test_invalid_candle_filters_are_rejected(client, params):
 
 
 def test_api_uses_read_only_sqlite_connection(client, monkeypatch):
-    original_connect = api.sqlite3.connect
+    original_connect = storage.sqlite3.connect
     captured = {}
 
     def track_connection(database, *args, **kwargs):
@@ -112,9 +114,86 @@ def test_api_uses_read_only_sqlite_connection(client, monkeypatch):
         captured["uri"] = kwargs.get("uri")
         return original_connect(database, *args, **kwargs)
 
-    monkeypatch.setattr(api.sqlite3, "connect", track_connection)
+    monkeypatch.setattr(storage.sqlite3, "connect", track_connection)
     response = client.get("/v1/market/candles", params={"symbol": "EURUSD"})
 
     assert response.status_code == 200
     assert captured["uri"] is True
     assert captured["database"].endswith("?mode=ro")
+
+
+def test_postgres_connection_enforces_read_only_mode(monkeypatch):
+    class FakeCursor:
+        def __init__(self):
+            self.statements = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, statement):
+            self.statements.append(statement)
+
+    class FakeConnection:
+        def __init__(self):
+            self.cursor_instance = FakeCursor()
+            self.closed = False
+
+        def cursor(self):
+            return self.cursor_instance
+
+        def close(self):
+            self.closed = True
+
+    fake_connection = FakeConnection()
+    captured = {}
+
+    def fake_connect(database_url, **kwargs):
+        captured["database_url"] = database_url
+        captured.update(kwargs)
+        return fake_connection
+
+    monkeypatch.setenv(
+        "GEO_TRADE_DATABASE_URL",
+        "postgresql://api_reader:secret@example.invalid:5432/geotrade",
+    )
+    monkeypatch.setattr(storage.psycopg, "connect", fake_connect)
+
+    with storage.read_connection() as (connection, backend):
+        assert connection is fake_connection
+        assert backend == "postgresql"
+
+    assert captured["connect_timeout"] == 5
+    assert captured["options"] == "-c default_transaction_read_only=on"
+    assert fake_connection.cursor_instance.statements == [
+        "SET TRANSACTION READ ONLY"
+    ]
+    assert fake_connection.closed is True
+
+
+def test_postgres_instrument_query_uses_array_aggregation():
+    class FakeConnection:
+        def __init__(self):
+            self.statement = None
+
+        def execute(self, statement):
+            self.statement = statement
+            return self
+
+        def fetchall(self):
+            return [{
+                "symbol": "EURUSD",
+                "description": "Euro vs US Dollar",
+                "timeframes": ["M1", "H1"],
+                "first_candle_utc": None,
+                "last_candle_utc": None,
+                "candle_count": 0,
+            }]
+
+    connection = FakeConnection()
+    items = storage.list_instruments(connection, "postgresql")
+
+    assert "ARRAY_AGG(DISTINCT c.timeframe" in connection.statement
+    assert items[0]["available_timeframes"] == ["M1", "H1"]
