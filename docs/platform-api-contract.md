@@ -20,7 +20,7 @@ Expose validated market data and reproducible research outputs through a stable,
 
 - Base path: `/v1`.
 - JSON responses use UTF-8 and snake_case field names.
-- All API timestamps are ISO 8601 UTC with an explicit `Z` or `+00:00` offset.
+- Authoritative market timestamps are ISO 8601 UTC with an explicit `Z` or `+00:00` offset. The optional `timestamp_brasilia` response field is a derived local-time representation and is never stored as a second authoritative timestamp.
 - Requests containing time bounds must provide timezone-aware timestamps. Naive datetimes are rejected.
 - Candle ranges use a half-open interval: `[start, end)`.
 - List endpoints are explicitly capped. The candle endpoint defaults to 500 rows and has a maximum of 5,000.
@@ -58,7 +58,7 @@ Optional query parameters:
 - `limit` (default 500; maximum 5,000)
 
 Initial candle fields:
-- `symbol`, `timeframe`, `timestamp_utc`
+- `symbol`, `timeframe`, `timestamp_utc`, `timestamp_brasilia` (derived using the `America/Sao_Paulo` timezone)
 - `open`, `high`, `low`, `close`
 - `tick_volume`, `spread`, `real_volume`
 
@@ -73,7 +73,7 @@ The API supports two server-side read adapters:
 
 PostgreSQL connections use a five-second connection timeout and enforce read-only transactions. Use a dedicated login role that is a member of `geo_trade_api_reader`; do not use the Supabase `service_role` key or the database owner as the API's normal reader. Store the connection string in the hosting platform's secret manager.
 
-The canonical Supabase schema is defined in `database/migrations/202612150001_market_data.sql`. It includes UTC timestamps, a unique key on `(symbol, timeframe, timestamp_utc)`, OHLC/volume constraints, query indexes, RLS, and a dedicated read-only database role. The migration is a reviewed SQL artifact; it has not been applied to a hosted Supabase project.
+The canonical PostgreSQL schema is defined in `database/migrations/202612150001_market_data.sql`. It includes instrument metadata, ingestion-run provenance, one shared M1/H1 candles table, authoritative UTC timestamps, a unique key on `(symbol, timeframe, timestamp_utc)`, OHLC/volume constraints, query indexes, RLS, and a dedicated read-only database role. Brasília time is derived by the API from UTC; it is not duplicated in the canonical market table. The migration is a reviewed SQL artifact; it has not been applied to a hosted Supabase project.
 
 The market tables are intentionally not exposed to Supabase's Data API. The Lovable frontend must call the GEO_TRADE API, not query these tables directly. Supabase no longer automatically exposes new tables by default, and public Data API access is not required for this architecture.
 
