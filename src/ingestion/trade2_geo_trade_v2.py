@@ -27,6 +27,7 @@ from datetime import date, datetime, time as datetime_time, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from uuid import uuid4
 
 import numpy as np
 
@@ -850,7 +851,7 @@ def main():
                         )
                     else:
                         # Keep an auditable zero-candle run without creating fake candles.
-                        run_id = str(__import__("uuid").uuid4())
+                        run_id = str(uuid4())
                         observed_iso = observed_at.isoformat()
                         cursor.execute(
                             """INSERT INTO ingestion_runs (
