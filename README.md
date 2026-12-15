@@ -26,7 +26,7 @@ GEO_TRADE is an evolving engineering project focused on market-data ingestion, d
 
 The workflows address different research needs and have independent entry points and output formats.
 
-> Scope transparency: MT5 ingestion, H1 feature calculation, CSV export, M1 persistence in SQLite, and a read-only FastAPI service with SQLite and PostgreSQL adapters are implemented. The canonical Supabase/PostgreSQL schema is defined but has not been applied to a hosted project. A first transactional PostgreSQL writer with UTC/future-time validation, immutable candle keys, and ingestion-run provenance is implemented as an isolated adapter. Wiring the writer into the M1/H1 workers, real PostgreSQL integration tests, unified serving, dashboards, strategy backtesting, machine learning, and broker order execution remain on the development roadmap.
+> Scope transparency: MT5 ingestion, H1 feature calculation, CSV export, M1 persistence in SQLite, and a read-only FastAPI service with SQLite and PostgreSQL adapters are implemented. The canonical Supabase/PostgreSQL schema is defined but has not been applied to a hosted project. A first transactional PostgreSQL writer with UTC/future-time validation, immutable candle keys, and ingestion-run provenance is implemented as an isolated adapter. Explicit backend configuration (SQLite by default; PostgreSQL only when deliberately selected with a DSN) is now available as a separate foundation module. The M1/H1 workers are not yet wired to this selector or writer; real PostgreSQL integration tests, unified serving, dashboards, strategy backtesting, machine learning, and broker order execution remain on the development roadmap.
 
 ## Platform architecture
 
@@ -56,6 +56,7 @@ GEO_TRADE/
 │   │   └── main.py                   # Read-only FastAPI endpoints
 │   └── ingestion/
 │       ├── postgres_storage.py       # Transactional PostgreSQL writer adapter
+│       ├── storage_backend.py        # Explicit SQLite/PostgreSQL configuration
 │       ├── market_ingestion.py        # H1 -> features -> CSV
 │       └── trade2_geo_trade_v2.py     # M1 -> SQLite
 ├── tests/
@@ -88,6 +89,19 @@ Initial endpoints:
 - `GET /v1/market/candles?symbol=EURUSD&timeframe=M1&limit=500` — bounded candle query; optional timezone-aware `start` and `end` use UTC half-open intervals.
 
 Both adapters enforce read-only access; PostgreSQL uses a dedicated reader role and read-only transactions. Candle responses are capped at 5,000 rows and naive timestamps are rejected. The PostgreSQL adapter expects the schema in `database/migrations/202612150001_market_data.sql`; this migration has not been applied to a hosted project. The current ingestion scripts still write to CSV/SQLite, so PostgreSQL ingestion and unified H1/M1 publication are not yet implemented. Configure explicit CORS origins and never expose a local development server directly to the public internet.
+
+## Ingestion storage selection (foundation)
+
+The storage selector is intentionally not activated by either worker yet. It preserves SQLite as the default and refuses implicit backend switching:
+
+```powershell
+# Default behavior: existing SQLite workflow
+# PostgreSQL is selected only when both variables are deliberately set
+$env:GEO_TRADE_STORAGE_BACKEND = "postgresql"
+$env:GEO_TRADE_DATABASE_URL = "postgresql://..."
+```
+
+`load_storage_config()` validates the selection and `connect_postgres()` opens a writer connection only for an explicit PostgreSQL configuration. Do not put a DSN in source control or share it in chat. This foundation does not yet route M1/H1 records to PostgreSQL; both collectors retain their existing CSV/SQLite behavior until worker-level integration and real PostgreSQL tests are complete.
 
 ## H1 workflow: features and CSV
 
