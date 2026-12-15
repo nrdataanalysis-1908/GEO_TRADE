@@ -28,7 +28,16 @@ CREATE TABLE IF NOT EXISTS public.ativos (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT ativos_symbol_format CHECK (symbol ~ '^[A-Za-z0-9._-]{1,32}$'),
-    CONSTRAINT ativos_digits_nonnegative CHECK (digits IS NULL OR digits >= 0)
+    CONSTRAINT ativos_digits_nonnegative CHECK (digits IS NULL OR digits >= 0),
+    CONSTRAINT ativos_market_values_nonnegative CHECK (
+        (point IS NULL OR point >= 0)
+        AND (trade_tick_size IS NULL OR trade_tick_size >= 0)
+        AND (trade_tick_value IS NULL OR trade_tick_value >= 0)
+        AND (volume_min IS NULL OR volume_min >= 0)
+        AND (volume_max IS NULL OR volume_max >= 0)
+        AND (volume_step IS NULL OR volume_step >= 0)
+        AND (volume_max IS NULL OR volume_min IS NULL OR volume_min <= volume_max)
+    )
 );
 
 CREATE TABLE IF NOT EXISTS public.ingestion_runs (
@@ -67,8 +76,9 @@ CREATE TABLE IF NOT EXISTS public.candles (
     ingestion_run_id UUID REFERENCES public.ingestion_runs(id),
     ingested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT candles_timeframe_allowed CHECK (timeframe IN ('M1', 'H1')),
-    CONSTRAINT candles_timestamp_minute_aligned CHECK (
+    CONSTRAINT candles_timestamp_aligned CHECK (
         date_trunc('minute', timestamp_utc) = timestamp_utc
+        AND (timeframe = 'M1' OR date_trunc('hour', timestamp_utc) = timestamp_utc)
     ),
     CONSTRAINT candles_ohlc_valid CHECK (
         high >= low AND high >= GREATEST(open, close)
