@@ -26,7 +26,7 @@ GEO_TRADE is an evolving engineering project focused on market-data ingestion, d
 
 The workflows address different research needs and have independent entry points and output formats.
 
-> Scope transparency: MT5 ingestion, H1 feature calculation, CSV export, M1 persistence in SQLite, and a read-only FastAPI service with SQLite and PostgreSQL adapters are implemented. The canonical Supabase/PostgreSQL schema is defined but has not been applied to a hosted project. Automated ingestion into PostgreSQL, unified H1/M1 serving, dashboards, strategy backtesting, machine learning, and broker order execution remain on the development roadmap.
+> Scope transparency: MT5 ingestion, H1 feature calculation, CSV export, M1 persistence in SQLite, and a read-only FastAPI service with SQLite and PostgreSQL adapters are implemented. The canonical Supabase/PostgreSQL schema is defined but has not been applied to a hosted project. A first transactional PostgreSQL writer with UTC/future-time validation, immutable candle keys, and ingestion-run provenance is implemented as an isolated adapter. Wiring the writer into the M1/H1 workers, real PostgreSQL integration tests, unified serving, dashboards, strategy backtesting, machine learning, and broker order execution remain on the development roadmap.
 
 ## Platform architecture
 
@@ -34,7 +34,7 @@ The workflows address different research needs and have independent entry points
 |---|---|---|
 | Market data | MetaTrader 5 terminal | Implemented |
 | Ingestion and quality | H1/M1 extraction, OHLC validation, deduplication, and H1 feature engineering | Initial implementation |
-| Storage and consumption | CSV exports, SQLite persistence, PostgreSQL read adapter, canonical Supabase schema | Initial implementation; hosted DB not provisioned |
+| Storage and consumption | CSV exports, SQLite persistence, PostgreSQL read adapter/writer, canonical relational schema | Initial implementation; hosted DB not provisioned |
 | Quantitative research and operations | Read-only API foundation; backtesting, model validation, dashboard, and observability | Initial API implementation |
 
 See the [architecture notes](docs/architecture.md), [platform API contract](docs/platform-api-contract.md), [research publication contract](docs/research-publication-contract.md), and the [SVG diagram](docs/assets/geo-trade-architecture.svg).
@@ -55,6 +55,7 @@ GEO_TRADE/
 │   ├── api/
 │   │   └── main.py                   # Read-only FastAPI endpoints
 │   └── ingestion/
+│       ├── postgres_storage.py       # Transactional PostgreSQL writer adapter
 │       ├── market_ingestion.py        # H1 -> features -> CSV
 │       └── trade2_geo_trade_v2.py     # M1 -> SQLite
 ├── tests/
