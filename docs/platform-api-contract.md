@@ -1,6 +1,6 @@
 # GEO_TRADE Platform API Contract
 
-Status: proposed implementation contract  
+Status: implemented read-only API boundary; PostgreSQL adapter added  
 Version: v1  
 Audience: GEO_TRADE backend, Lovable frontend, research publication workflow
 
@@ -23,15 +23,15 @@ Expose validated market data and reproducible research outputs through a stable,
 - All API timestamps are ISO 8601 UTC with an explicit `Z` or `+00:00` offset.
 - Requests containing time bounds must provide timezone-aware timestamps. Naive datetimes are rejected.
 - Candle ranges use a half-open interval: `[start, end)`.
-- List endpoints are paginated or explicitly capped. The API must never return an unbounded candle history.
-- Invalid filters return HTTP 422; unavailable storage returns HTTP 503; unknown resources return HTTP 404.
+- List endpoints are explicitly capped. The candle endpoint defaults to 500 rows and has a maximum of 5,000.
+- Invalid filters return HTTP 422; unavailable storage returns HTTP 503.
 - Errors use a stable JSON shape: `{"detail":"..."}`. Do not expose SQL, filesystem paths, environment variables, stack traces, or credentials.
 
 ## Initial read-only endpoints
 
 ### `GET /health/live`
 
-Confirms that the API process is running. It must not expose environment or infrastructure details.
+Confirms that the API process is running. It does not expose environment or infrastructure details.
 
 ### `GET /health/ready`
 
@@ -39,11 +39,9 @@ Confirms that the configured read store is reachable and that the required schem
 
 ### `GET /v1/market/instruments`
 
-Returns instruments present in the validated market-data store.
-
-Initial fields:
+Returns instruments represented in the configured market-data store:
 - `symbol`
-- `description` when available
+- `description`
 - `available_timeframes`
 - `first_candle_utc`
 - `last_candle_utc`
@@ -55,7 +53,7 @@ Required query parameter:
 - `symbol`
 
 Optional query parameters:
-- `timeframe` (initially `M1` or `H1`)
+- `timeframe` (`M1` or `H1`)
 - `start` and `end` (timezone-aware ISO 8601)
 - `limit` (default 500; maximum 5,000)
 
@@ -66,11 +64,26 @@ Initial candle fields:
 
 Responses include `items`, `limit`, and `returned`. Results are ordered by timestamp ascending. The API must not silently shift timestamps to compensate for broker/server clock discrepancies.
 
+## Storage configuration
+
+The API supports two server-side read adapters:
+
+1. PostgreSQL/Supabase when `GEO_TRADE_DATABASE_URL` is configured.
+2. Legacy SQLite when `GEO_TRADE_DATABASE_URL` is absent and `GEO_TRADE_DB_PATH` is configured.
+
+PostgreSQL connections use a five-second connection timeout and enforce read-only transactions. Use a dedicated login role that is a member of `geo_trade_api_reader`; do not use the Supabase `service_role` key or the database owner as the API's normal reader. Store the connection string in the hosting platform's secret manager.
+
+The canonical Supabase schema is defined in `database/migrations/202612150001_market_data.sql`. It includes UTC timestamps, a unique key on `(symbol, timeframe, timestamp_utc)`, OHLC/volume constraints, query indexes, RLS, and a dedicated read-only database role. The migration is a reviewed SQL artifact; it has not been applied to a hosted Supabase project.
+
+The market tables are intentionally not exposed to Supabase's Data API. The Lovable frontend must call the GEO_TRADE API, not query these tables directly. Supabase no longer automatically exposes new tables by default, and public Data API access is not required for this architecture.
+
+The PostgreSQL adapter expects the canonical `public.ativos` and `public.candles` schema. Existing SQLite databases remain supported through the legacy adapter. H1 CSV exports are not yet ingested into PostgreSQL; unified H1/M1 serving depends on the ingestion-to-PostgreSQL writer and validation workflow.
+
 ## Security and publication rules
 
 - Read-only access only in the initial API release.
 - Never expose account IDs, account balances, credentials, terminal paths, or private account metadata.
-- CORS origins must be explicitly configured for the deployed Lovable domain; do not use wildcard origins with credentials.
+- CORS origins must be explicitly configured for the deployed Lovable domain; wildcard origins are rejected.
 - Secrets belong in deployment secret stores, never in Git or frontend environment variables.
 - Public research endpoints may expose only datasets explicitly marked as publishable.
 - Market-data freshness and quality status must be visible; stale or rejected data must not be presented as live.
@@ -83,16 +96,17 @@ Responses include `items`, `limit`, and `returned`. Results are ordered by times
 
 ## Delivery sequence
 
-1. Implement health and read-only market-data endpoints against a local read-only SQLite adapter.
+1. Implement health and read-only market-data endpoints against local SQLite.
 2. Add automated contract tests and CI coverage on Linux and Windows.
-3. Introduce a PostgreSQL/Supabase storage adapter and migrations without coupling the API to MT5.
-4. Deploy the API with explicit CORS, secrets, health checks, and bounded resource limits.
-5. Connect Lovable to the versioned API.
-6. Add reproducible research artifacts and a publication workflow after provenance and quality gates are implemented.
+3. Add the PostgreSQL/Supabase read adapter and canonical schema.
+4. Implement the validated ingestion writer from M1/H1 into PostgreSQL.
+5. Deploy the API with explicit CORS, secrets, health checks, and bounded resource limits.
+6. Connect Lovable to the versioned API.
+7. Add reproducible research artifacts and a publication workflow after provenance and quality gates are implemented.
 
 ## Non-goals for v1
 
 - Broker order execution or trading controls.
 - Predictions, buy/sell recommendations, or claims of profitability.
 - Unbounded historical exports.
-- Direct browser access to SQLite or MetaTrader 5.
+- Direct browser access to SQLite, PostgreSQL, or MetaTrader 5.
