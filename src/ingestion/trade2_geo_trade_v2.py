@@ -503,7 +503,8 @@ def persistir_m1_postgres(connection, info, rates, inicio_utc, fim_utc):
     except ValueError as exc:
         raise ValueError("asset metadata requires a valid symbol") from exc
 
-    candles = []
+    candles_by_timestamp = {}
+    conflicting_timestamps = set()
     rejeitados = 0
     for rate in rates:
         if not validar_candle(rate):
@@ -513,7 +514,7 @@ def persistir_m1_postgres(connection, info, rates, inicio_utc, fim_utc):
         timestamp = datetime.fromtimestamp(epoch, tz=timezone.utc)
         if not (inicio_utc <= timestamp < fim_utc):
             continue
-        candles.append({
+        candle = {
             "symbol": symbol,
             "timeframe": TIMEFRAME_NOME,
             "timestamp_utc": timestamp,
@@ -525,7 +526,29 @@ def persistir_m1_postgres(connection, info, rates, inicio_utc, fim_utc):
             "spread": int(Decimal(str(rate["spread"]))),
             "real_volume": int(Decimal(str(rate["real_volume"]))),
             "source": "MetaTrader5",
-        })
+        }
+        market_values = tuple(
+            candle[field] for field in (
+                "open", "high", "low", "close",
+                "tick_volume", "spread", "real_volume",
+            )
+        )
+        if timestamp in conflicting_timestamps:
+            rejeitados += 1
+            continue
+        previous = candles_by_timestamp.get(timestamp)
+        if previous is None:
+            candles_by_timestamp[timestamp] = (candle, market_values)
+        elif previous[1] == market_values:
+            rejeitados += 1
+        else:
+            del candles_by_timestamp[timestamp]
+            conflicting_timestamps.add(timestamp)
+            rejeitados += 2
+
+    candles = [
+        item[0] for _, item in sorted(candles_by_timestamp.items())
+    ]
 
     instrument = {
         "symbol": symbol,
@@ -871,8 +894,11 @@ def main():
         print(AMARELO + f"  Ativos sem dados   : {sem_dados}")
         print(VERMELHO + f"  Ativos com erro    : {erros}")
         print(CIANO + f"  Novos candles      : {novos_candles:,}")
-        print(CIANO + f"  Candles no banco   : {total_banco:,}")
-        print(CIANO + f"  Ativos no banco    : {ativos_banco}")
+        if storage_config.backend == "sqlite":
+            print(CIANO + f"  Candles no banco   : {total_banco:,}")
+            print(CIANO + f"  Ativos no banco    : {ativos_banco}")
+        else:
+            print(CIANO + "  Totais acumulados  : consulta de leitura pendente")
         print(CIANO + f"  Tempo total        : {duracao:.1f} segundos")
         if storage_config.backend == "sqlite":
             print(CIANO + f"  Arquivo SQLite     : {db_path}")
