@@ -59,10 +59,11 @@ def test_normalize_rejects_invalid_or_future_candles(overrides):
 
 
 def test_future_tolerance_is_explicit_and_does_not_shift_timestamp():
-    future = datetime(2026, 12, 15, 22, 0, 30, tzinfo=timezone.utc)
+    future = datetime(2026, 12, 15, 22, 0, tzinfo=timezone.utc)
+    observed = datetime(2026, 12, 15, 21, 59, 30, tzinfo=timezone.utc)
     candle = sample_candle(timestamp_utc=future)
     normalized = normalize_candle(
-        candle, observed_at=OBSERVED, future_tolerance=timedelta(seconds=30)
+        candle, observed_at=observed, future_tolerance=timedelta(seconds=30)
     )
     assert normalized[2] == future
 
