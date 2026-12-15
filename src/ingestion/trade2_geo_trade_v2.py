@@ -27,6 +27,7 @@ from datetime import date, datetime, time as datetime_time, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from uuid import uuid4
 
 import numpy as np
 
@@ -215,6 +216,21 @@ def preparar_banco(db_path):
 
         CREATE INDEX IF NOT EXISTS idx_candles_symbol_time
             ON candles(symbol, timestamp_utc);
+
+        CREATE TABLE IF NOT EXISTS ingestion_runs (
+            id TEXT PRIMARY KEY,
+            symbol TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            started_at TEXT NOT NULL,
+            finished_at TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('succeeded', 'failed')),
+            candles_received INTEGER NOT NULL DEFAULT 0,
+            candles_inserted INTEGER NOT NULL DEFAULT 0,
+            candles_rejected INTEGER NOT NULL DEFAULT 0,
+            error_count INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_sqlite_ingestion_runs_started_at
+            ON ingestion_runs(started_at);
     """)
     # The composite index already supports symbol-only lookups through its
     # leading column; keeping both indexes adds write and storage overhead.
@@ -493,6 +509,100 @@ def gravar_candles(cursor, symbol, rates, inicio_utc, fim_utc):
     }
 
 
+def persistir_m1_postgres(connection, info, rates, inicio_utc, fim_utc):
+    """Validate MT5 M1 rates and persist them through the canonical PostgreSQL writer."""
+    from src.ingestion.postgres_storage import upsert_market_data
+
+    symbol = getattr(info, "name", None)
+    try:
+        validar_simbolos([symbol])
+    except ValueError as exc:
+        raise ValueError("asset metadata requires a valid symbol") from exc
+
+    candles_by_timestamp = {}
+    conflicting_timestamps = set()
+    rejeitados = 0
+    for rate in rates:
+        if not validar_candle(rate):
+            rejeitados += 1
+            continue
+        epoch = int(Decimal(str(rate["time"])))
+        timestamp = datetime.fromtimestamp(epoch, tz=timezone.utc)
+        if not (inicio_utc <= timestamp < fim_utc):
+            continue
+        candle = {
+            "symbol": symbol,
+            "timeframe": TIMEFRAME_NOME,
+            "timestamp_utc": timestamp,
+            "open": float(rate["open"]),
+            "high": float(rate["high"]),
+            "low": float(rate["low"]),
+            "close": float(rate["close"]),
+            "tick_volume": int(Decimal(str(rate["tick_volume"]))),
+            "spread": int(Decimal(str(rate["spread"]))),
+            "real_volume": int(Decimal(str(rate["real_volume"]))),
+            "source": "MetaTrader5",
+        }
+        market_values = tuple(
+            candle[field] for field in (
+                "open", "high", "low", "close",
+                "tick_volume", "spread", "real_volume",
+            )
+        )
+        if timestamp in conflicting_timestamps:
+            rejeitados += 1
+            continue
+        previous = candles_by_timestamp.get(timestamp)
+        if previous is None:
+            candles_by_timestamp[timestamp] = (candle, market_values)
+        elif previous[1] == market_values:
+            rejeitados += 1
+        else:
+            del candles_by_timestamp[timestamp]
+            conflicting_timestamps.add(timestamp)
+            rejeitados += 2
+
+    candles = [
+        item[0] for _, item in sorted(candles_by_timestamp.items())
+    ]
+
+    instrument = {
+        "symbol": symbol,
+        "description": getattr(info, "description", "") or "",
+        "path": getattr(info, "path", "") or "",
+        "currency_base": getattr(info, "currency_base", "") or "",
+        "currency_profit": getattr(info, "currency_profit", "") or "",
+        "currency_margin": getattr(info, "currency_margin", "") or "",
+        "digits": getattr(info, "digits", 0) or 0,
+        "point": getattr(info, "point", 0) or 0,
+        "trade_tick_size": getattr(info, "trade_tick_size", 0) or 0,
+        "trade_tick_value": getattr(info, "trade_tick_value", 0) or 0,
+        "volume_min": getattr(info, "volume_min", 0) or 0,
+        "volume_max": getattr(info, "volume_max", 0) or 0,
+        "volume_step": getattr(info, "volume_step", 0) or 0,
+    }
+    result = upsert_market_data(
+        connection,
+        instruments=[instrument],
+        candles=candles,
+        observed_at=datetime.now(timezone.utc),
+        provider="MetaTrader5",
+        source_server=None,
+    )
+    timestamps = [candle["timestamp_utc"] for candle in candles]
+    result.update({
+        "encontrados": len(candles),
+        "inseridos": result["candles_inserted"],
+        "rejeitados": rejeitados,
+        "conflitos_banco": 0,
+        "primeiro": min(timestamps) if timestamps else None,
+        "ultimo": max(timestamps) if timestamps else None,
+        "maxima": max((candle["high"] for candle in candles), default=None),
+        "minima": min((candle["low"] for candle in candles), default=None),
+    })
+    return result
+
+
 # ============================================================
 # DB BROWSER
 # ============================================================
@@ -610,6 +720,15 @@ def main():
         print(VERMELHO + "✗ Data invalida. Utilize o formato YYYY-MM-DD.")
         return 2
 
+    from src.ingestion.storage_backend import (
+        StorageConfigurationError, connect_postgres, load_storage_config,
+    )
+    try:
+        storage_config = load_storage_config()
+    except StorageConfigurationError as exc:
+        print(VERMELHO + f"✗ Configuracao de armazenamento invalida: {exc}")
+        return 2
+
     db_path = Path(args.db_path).expanduser().absolute()
 
     print()
@@ -623,10 +742,13 @@ def main():
     print(CIANO + f"  Inicio UTC          : {inicio_utc.isoformat()}")
     print(CIANO + f"  Fim UTC (exclusivo) : {fim_utc.isoformat()}")
     print(CIANO + f"  Timeframe           : {TIMEFRAME_NOME}")
-    print(CIANO + f"  Banco               : {db_path}")
+    print(CIANO + f"  Backend             : {storage_config.backend}")
+    if storage_config.backend == "sqlite":
+        print(CIANO + f"  Banco               : {db_path}")
     print()
 
     conn = None
+    postgres_connection = None
     mt5_inicializado = False
     cleanup_failed = False
     inicio_execucao = time.time()
@@ -653,9 +775,14 @@ def main():
         print(CIANO + f"  Versao MT5 : {versao}")
         print(CIANO + "  Sessao autenticada no MT5 (dados da conta omitidos)")
 
-        conn = preparar_banco(db_path)
-        cursor = conn.cursor()
-        print(VERDE + f"✓ SQLite preparado: {db_path}")
+        if storage_config.backend == "sqlite":
+            conn = preparar_banco(db_path)
+            cursor = conn.cursor()
+            print(VERDE + f"✓ SQLite preparado: {db_path}")
+        else:
+            postgres_connection = connect_postgres(storage_config)
+            cursor = None
+            print(VERDE + "✓ PostgreSQL selecionado para ingestao M1")
 
         if args.symbols:
             ativos = []
@@ -686,7 +813,7 @@ def main():
             symbol = info.name
             processados += 1
 
-            print(
+            linha_ativo = (
                 AZUL + f"[{indice:04d}/{total_ativos:04d}] "
                 + CIANO + f"{symbol:<18}"
                 + BRANCO + f" | {TIMEFRAME_NOME} | {data_alvo:%d/%m/%Y}"
@@ -695,10 +822,12 @@ def main():
             try:
                 if not mt5.symbol_select(symbol, True):
                     erros += 1
+                    print(linha_ativo)
                     print(AMARELO + f"   ⚠ Nao foi possivel selecionar: {mt5.last_error()}")
                     continue
 
-                gravar_metadados_ativo(cursor, info)
+                if storage_config.backend == "sqlite":
+                    gravar_metadados_ativo(cursor, info)
 
                 rates = mt5.copy_rates_range(
                     symbol, TIMEFRAME, inicio_utc, fim_utc
@@ -706,35 +835,61 @@ def main():
 
                 if rates is None:
                     erros += 1
+                    print(linha_ativo)
                     print(AMARELO + f"   ⚠ MT5 nao retornou historico: {mt5.last_error()}")
-                    conn.rollback()
+                    if conn is not None:
+                        conn.rollback()
                     continue
 
                 if len(rates) == 0:
                     sem_dados += 1
-                    print(AMARELO + "   ⚠ Nenhum candle disponivel para o periodo.")
-                    conn.commit()
+                    observed_at = datetime.now(timezone.utc)
+                    if storage_config.backend == "postgresql":
+                        # Persist provenance even when MT5 returned no bars.
+                        persistir_m1_postgres(
+                            postgres_connection, info, rates, inicio_utc, fim_utc
+                        )
+                    else:
+                        # Keep an auditable zero-candle run without creating fake candles.
+                        run_id = str(uuid4())
+                        observed_iso = observed_at.isoformat()
+                        cursor.execute(
+                            """INSERT INTO ingestion_runs (
+                                id, symbol, provider, started_at, finished_at,
+                                status, candles_received, candles_inserted,
+                                candles_rejected, error_count
+                            ) VALUES (?, ?, ?, ?, ?, 'succeeded', 0, 0, 0, 0)""",
+                            (run_id, symbol, "MetaTrader5", observed_iso, observed_iso),
+                        )
+                        conn.commit()
                     continue
 
-                resultado = gravar_candles(
-                    cursor, symbol, rates, inicio_utc, fim_utc
-                )
-                conn.commit()
+                if storage_config.backend == "postgresql":
+                    resultado = persistir_m1_postgres(
+                        postgres_connection, info, rates, inicio_utc, fim_utc
+                    )
+                else:
+                    resultado = gravar_candles(
+                        cursor, symbol, rates, inicio_utc, fim_utc
+                    )
+                    conn.commit()
+
+                # Keep assets with no in-range candles completely silent.
+                # Print the asset header only when there is data or a quality issue.
+                if resultado["encontrados"] > 0 or resultado["rejeitados"] or resultado["conflitos_banco"]:
+                    print(linha_ativo)
 
                 # Data-quality issues must be visible and must produce a
                 # non-zero process exit status for schedulers and CI callers.
                 if resultado["rejeitados"]:
                     erros += 1
-                    print(AMARELO + f"   ⚠ {resultado['rejeitados']} candles rejeitados")
                     print(AMARELO + f"   ⚠ Candles rejeitados: {resultado['rejeitados']}")
                 if resultado["conflitos_banco"]:
                     erros += 1
-                    print(AMARELO + f"   ⚠ Conflitos com banco : {resultado['conflitos_banco']:>6}")
-                    print(AMARELO + f"   ⚠ Conflitos persistidos: {resultado['conflitos_banco']}")
+                    print(AMARELO + f"   ⚠ Conflitos com banco: {resultado['conflitos_banco']}")
 
                 if resultado["encontrados"] == 0:
                     sem_dados += 1
-                    print(AMARELO + "   ⚠ Nenhum candle dentro do intervalo solicitado.")
                     continue
 
                 com_dados += 1
@@ -751,15 +906,20 @@ def main():
                 print(CIANO + "   └────────────────────────────────────────────────────")
 
             except Exception as erro_ativo:
-                conn.rollback()
+                if conn is not None:
+                    conn.rollback()
                 erros += 1
+                print(linha_ativo)
                 print(VERMELHO + f"   ✗ ERRO NO ATIVO {symbol}: {erro_ativo}")
             finally:
                 # Keep the per-symbol throttle even when a branch uses continue.
                 time.sleep(PAUSA_ATIVO)
 
-        conn.commit()
-        total_banco, ativos_banco = mostrar_validacao(conn, data_alvo)
+        if conn is not None:
+            conn.commit()
+            total_banco, ativos_banco = mostrar_validacao(conn, data_alvo)
+        else:
+            total_banco, ativos_banco = 0, 0
 
         duracao = time.time() - inicio_execucao
         print()
@@ -771,10 +931,16 @@ def main():
         print(AMARELO + f"  Ativos sem dados   : {sem_dados}")
         print(VERMELHO + f"  Ativos com erro    : {erros}")
         print(CIANO + f"  Novos candles      : {novos_candles:,}")
-        print(CIANO + f"  Candles no banco   : {total_banco:,}")
-        print(CIANO + f"  Ativos no banco    : {ativos_banco}")
+        if storage_config.backend == "sqlite":
+            print(CIANO + f"  Candles no banco   : {total_banco:,}")
+            print(CIANO + f"  Ativos no banco    : {ativos_banco}")
+        else:
+            print(CIANO + "  Totais acumulados  : consulta de leitura pendente")
         print(CIANO + f"  Tempo total        : {duracao:.1f} segundos")
-        print(CIANO + f"  Arquivo SQLite     : {db_path}")
+        if storage_config.backend == "sqlite":
+            print(CIANO + f"  Arquivo SQLite     : {db_path}")
+        else:
+            print(CIANO + "  Persistencia       : PostgreSQL")
 
         if erros:
             print(AMARELO + "⚠ Execucao concluida com erros em um ou mais ativos.")
@@ -802,6 +968,14 @@ def main():
                 cleanup_failed = True
                 print(AMARELO + f"⚠ Falha ao fechar SQLite: {erro_fechamento}")
 
+        if postgres_connection is not None:
+            try:
+                postgres_connection.close()
+                print(CIANO + "✓ Conexao PostgreSQL encerrada")
+            except Exception as erro_fechamento:
+                cleanup_failed = True
+                print(AMARELO + f"⚠ Falha ao fechar PostgreSQL: {erro_fechamento}")
+
         if mt5_inicializado:
             try:
                 mt5.shutdown()
@@ -810,7 +984,10 @@ def main():
                 cleanup_failed = True
                 print(AMARELO + f"⚠ Falha ao encerrar MT5: {erro_encerramento}")
 
-    if not cleanup_failed and not args.no_open_db and db_path.exists():
+    if (
+        storage_config.backend == "sqlite"
+        and not cleanup_failed and not args.no_open_db and db_path.exists()
+    ):
         abrir_db_browser(db_path)
 
     print()
