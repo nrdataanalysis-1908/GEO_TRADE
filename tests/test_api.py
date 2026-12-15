@@ -197,3 +197,33 @@ def test_postgres_instrument_query_uses_array_aggregation():
 
     assert "ARRAY_AGG(DISTINCT c.timeframe" in connection.statement
     assert items[0]["available_timeframes"] == ["M1", "H1"]
+
+
+def test_candle_local_timestamp_is_derived_from_authoritative_utc():
+    from datetime import datetime, timezone
+
+    class FakeConnection:
+        def execute(self, statement, parameters):
+            assert "timestamp_brasilia" not in statement
+            return self
+
+        def fetchall(self):
+            return [{
+                "symbol": "EURUSD",
+                "timeframe": "M1",
+                "timestamp_utc": datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc),
+                "open": 1.1,
+                "high": 1.2,
+                "low": 1.0,
+                "close": 1.15,
+                "tick_volume": 10,
+                "spread": 2,
+                "real_volume": 0,
+            }]
+
+    items = storage.list_candles(
+        FakeConnection(), "postgresql",
+        symbol="EURUSD", timeframe="M1", limit=10,
+    )
+    assert items[0]["timestamp_utc"].isoformat() == "2026-12-15T10:00:00+00:00"
+    assert items[0]["timestamp_brasilia"].isoformat() == "2026-12-15T07:00:00-03:00"
