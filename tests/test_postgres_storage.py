@@ -159,3 +159,36 @@ def test_writer_rejects_duplicate_keys_in_same_batch():
             candles=[sample_candle(), sample_candle()],
             observed_at=OBSERVED,
         )
+
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"source": "x" * 33},
+        {"source": "   "},
+    ],
+)
+def test_normalize_rejects_invalid_source_provenance(overrides):
+    with pytest.raises(InvalidMarketData, match="source"):
+        normalize_candle(sample_candle(**overrides), observed_at=OBSERVED)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"provider": ""},
+        {"provider": "p" * 33},
+        {"source_server": " "},
+        {"source_server": "s" * 129},
+    ],
+)
+def test_writer_rejects_invalid_run_provenance(kwargs):
+    with pytest.raises(InvalidMarketData):
+        upsert_market_data(
+            FakeConnection(),
+            instruments=[sample_instrument()],
+            candles=[sample_candle()],
+            observed_at=OBSERVED,
+            **kwargs,
+        )
