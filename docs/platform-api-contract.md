@@ -77,7 +77,7 @@ The canonical PostgreSQL schema is defined in `database/migrations/202612150001_
 
 The market tables are intentionally not exposed to Supabase's Data API. The Lovable frontend must call the GEO_TRADE API, not query these tables directly. Supabase no longer automatically exposes new tables by default, and public Data API access is not required for this architecture.
 
-The PostgreSQL adapter expects the canonical `public.ativos` and `public.candles` schema. Existing SQLite databases remain supported through the legacy adapter. H1 CSV exports are not yet ingested into PostgreSQL; unified H1/M1 serving depends on the ingestion-to-PostgreSQL writer and validation workflow.
+The PostgreSQL read adapter expects the canonical `public.ativos` and `public.candles` schema. The isolated `src.ingestion.postgres_storage` writer validates UTC alignment, OHLCV values, and future timestamps; writes instrument metadata and candles in one transaction; ignores exact replays; rejects conflicting existing values; and records an ingestion-run provenance row. It is not yet wired into the MT5 M1/H1 workers, and its current automated tests use a fake connection rather than a live PostgreSQL service. Existing SQLite databases remain supported through the legacy API adapter. H1 CSV exports are not yet ingested into PostgreSQL; unified H1/M1 serving depends on worker integration and real PostgreSQL integration testing.
 
 ## Security and publication rules
 
@@ -99,7 +99,7 @@ The PostgreSQL adapter expects the canonical `public.ativos` and `public.candles
 1. Implement health and read-only market-data endpoints against local SQLite.
 2. Add automated contract tests and CI coverage on Linux and Windows.
 3. Add the PostgreSQL/Supabase read adapter and canonical schema.
-4. Implement the validated ingestion writer from M1/H1 into PostgreSQL.
+4. Integrate the isolated PostgreSQL writer into M1/H1 workers and add live PostgreSQL integration tests.
 5. Deploy the API with explicit CORS, secrets, health checks, and bounded resource limits.
 6. Connect Lovable to the versioned API.
 7. Add reproducible research artifacts and a publication workflow after provenance and quality gates are implemented.
