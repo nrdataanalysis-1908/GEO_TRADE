@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Mapping
+from uuid import uuid4
 
 
 class MarketDataConflict(ValueError):
@@ -94,7 +95,9 @@ def upsert_market_data(
     candles: Iterable[Mapping[str, Any]],
     observed_at: datetime,
     future_tolerance: timedelta = timedelta(0),
-) -> dict[str, int]:
+    provider: str = "MetaTrader5",
+    source_server: str | None = None,
+) -> dict[str, Any]:
     """Atomically persist instrument metadata and candles in canonical PostgreSQL.
 
     Existing candle keys are immutable: exact replays are ignored, while any
@@ -142,9 +145,20 @@ def upsert_market_data(
             "instrument metadata missing for: " + ", ".join(sorted(missing_symbols))
         )
 
+    run_id = uuid4()
     inserted = 0
     with connection.transaction():
         with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO public.ingestion_runs (
+                    id, provider, source_server, started_at, finished_at,
+                    status, symbols_requested, candles_received
+                ) VALUES (%s, %s, %s, %s, %s, 'running', %s, %s)
+                """,
+                (run_id, provider, source_server, _aware_utc(observed_at, "observed_at"),
+                 _aware_utc(observed_at, "observed_at"), len(seen_symbols), len(normalized)),
+            )
             if instrument_rows:
                 cursor.executemany(
                     """
@@ -176,11 +190,11 @@ def upsert_market_data(
                     """
                     INSERT INTO public.candles (
                         symbol, timeframe, timestamp_utc, open, high, low, close,
-                        tick_volume, spread, real_volume, source
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        tick_volume, spread, real_volume, source, ingestion_run_id
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (symbol, timeframe, timestamp_utc) DO NOTHING
                     """,
-                    normalized,
+                    [row + (run_id,) for row in normalized],
                 )
                 inserted = cursor.rowcount
 
