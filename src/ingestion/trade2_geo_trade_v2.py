@@ -855,8 +855,8 @@ def main():
                 # Keep the per-symbol throttle even when a branch uses continue.
                 time.sleep(PAUSA_ATIVO)
 
-        conn.commit()
         if conn is not None:
+            conn.commit()
             total_banco, ativos_banco = mostrar_validacao(conn, data_alvo)
         else:
             total_banco, ativos_banco = 0, 0
@@ -874,7 +874,10 @@ def main():
         print(CIANO + f"  Candles no banco   : {total_banco:,}")
         print(CIANO + f"  Ativos no banco    : {ativos_banco}")
         print(CIANO + f"  Tempo total        : {duracao:.1f} segundos")
-        print(CIANO + f"  Arquivo SQLite     : {db_path}")
+        if storage_config.backend == "sqlite":
+            print(CIANO + f"  Arquivo SQLite     : {db_path}")
+        else:
+            print(CIANO + "  Persistencia       : PostgreSQL")
 
         if erros:
             print(AMARELO + "⚠ Execucao concluida com erros em um ou mais ativos.")
