@@ -153,3 +153,25 @@ def test_m1_postgres_adapter_rejects_conflicting_duplicate_group(monkeypatch):
     assert captured["candles"] == []
     assert result["rejeitados"] == 2
     assert result["encontrados"] == 0
+
+
+
+def test_m1_postgres_adapter_records_empty_poll(monkeypatch):
+    captured = {}
+
+    def capture(connection, **kwargs):
+        captured.update(kwargs)
+        return {"ingestion_run_id": "zero-candle-run", "candles_inserted": 0}
+
+    monkeypatch.setattr(
+        "src.ingestion.postgres_storage.upsert_market_data", capture
+    )
+    result = m1.persistir_m1_postgres(
+        object(), instrument(), [], START, END
+    )
+
+    assert captured["candles"] == []
+    assert captured["instruments"][0]["symbol"] == "EURUSD"
+    assert result["ingestion_run_id"] == "zero-candle-run"
+    assert result["encontrados"] == 0
+    assert result["inseridos"] == 0
