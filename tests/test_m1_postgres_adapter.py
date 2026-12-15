@@ -113,3 +113,43 @@ def test_m1_postgres_adapter_keeps_only_requested_utc_interval(monkeypatch):
     assert len(captured["candles"]) == 1
     assert captured["candles"][0]["timestamp_utc"] == START
     assert result["encontrados"] == 1
+
+
+
+def test_m1_postgres_adapter_collapses_identical_duplicates(monkeypatch):
+    captured = {}
+    def capture(connection, **kwargs):
+        captured.update(kwargs)
+        return {"ingestion_run_id": "duplicate-run", "candles_inserted": 1}
+    monkeypatch.setattr(
+        "src.ingestion.postgres_storage.upsert_market_data", capture
+    )
+    epoch = int(datetime(2026, 12, 14, 12, 30, tzinfo=UTC).timestamp())
+    row = rate(epoch)
+
+    result = m1.persistir_m1_postgres(
+        object(), instrument(), [row, dict(row)], START, END
+    )
+    assert len(captured["candles"]) == 1
+    assert result["rejeitados"] == 1
+    assert result["encontrados"] == 1
+
+
+def test_m1_postgres_adapter_rejects_conflicting_duplicate_group(monkeypatch):
+    captured = {}
+    def capture(connection, **kwargs):
+        captured.update(kwargs)
+        return {"ingestion_run_id": "conflict-run", "candles_inserted": 0}
+    monkeypatch.setattr(
+        "src.ingestion.postgres_storage.upsert_market_data", capture
+    )
+    epoch = int(datetime(2026, 12, 14, 12, 30, tzinfo=UTC).timestamp())
+    first = rate(epoch)
+    second = rate(epoch, close=1.16)
+
+    result = m1.persistir_m1_postgres(
+        object(), instrument(), [first, second], START, END
+    )
+    assert captured["candles"] == []
+    assert result["rejeitados"] == 2
+    assert result["encontrados"] == 0
