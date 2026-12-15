@@ -26,7 +26,7 @@ GEO_TRADE is an evolving engineering project focused on market-data ingestion, d
 
 The workflows address different research needs and have independent entry points and output formats.
 
-> Scope transparency: MT5 ingestion, H1 feature calculation, CSV export, M1 persistence in SQLite, and an initial read-only FastAPI service for SQLite market data are implemented. PostgreSQL/Supabase persistence, unified H1/M1 serving, dashboards, strategy backtesting, machine learning, and broker order execution remain on the development roadmap.
+> Scope transparency: MT5 ingestion, H1 feature calculation, CSV export, M1 persistence in SQLite, and a read-only FastAPI service with SQLite and PostgreSQL adapters are implemented. The canonical Supabase/PostgreSQL schema is defined but has not been applied to a hosted project. Automated ingestion into PostgreSQL, unified H1/M1 serving, dashboards, strategy backtesting, machine learning, and broker order execution remain on the development roadmap.
 
 ## Platform architecture
 
@@ -34,7 +34,7 @@ The workflows address different research needs and have independent entry points
 |---|---|---|
 | Market data | MetaTrader 5 terminal | Implemented |
 | Ingestion and quality | H1/M1 extraction, OHLC validation, deduplication, and H1 feature engineering | Initial implementation |
-| Storage and consumption | CSV exports and SQLite persistence | Implemented |
+| Storage and consumption | CSV exports, SQLite persistence, PostgreSQL read adapter, canonical Supabase schema | Initial implementation; hosted DB not provisioned |
 | Quantitative research and operations | Read-only API foundation; backtesting, model validation, dashboard, and observability | Initial API implementation |
 
 See the [architecture notes](docs/architecture.md), [platform API contract](docs/platform-api-contract.md), [research publication contract](docs/research-publication-contract.md), and the [SVG diagram](docs/assets/geo-trade-architecture.svg).
@@ -68,7 +68,7 @@ GEO_TRADE/
 
 ## Read-only API foundation
 
-The initial API is a read-only adapter over the existing M1 SQLite schema. It does not connect to MetaTrader 5, execute orders, or expose account metadata.
+The API is a read-only adapter over SQLite or PostgreSQL/Supabase. It does not connect to MetaTrader 5, execute orders, or expose account metadata.
 
 Install the API runtime dependencies and configure the path to an existing market database:
 
@@ -86,7 +86,7 @@ Initial endpoints:
 - `GET /v1/market/instruments` — instruments represented in the SQLite candle store.
 - `GET /v1/market/candles?symbol=EURUSD&timeframe=M1&limit=500` — bounded candle query; optional timezone-aware `start` and `end` use UTC half-open intervals.
 
-The API opens SQLite in read-only mode, caps candle responses at 5,000 rows, and rejects naive timestamps. Configure explicit CORS origins for the deployed frontend. Do not expose a local development server directly to the public internet. The current adapter serves M1 data in SQLite; PostgreSQL/Supabase integration and unified H1/M1 publication are subsequent milestones.
+Both adapters enforce read-only access; PostgreSQL uses a dedicated reader role and read-only transactions. Candle responses are capped at 5,000 rows and naive timestamps are rejected. The PostgreSQL adapter expects the schema in `database/migrations/202612150001_market_data.sql`; this migration has not been applied to a hosted project. The current ingestion scripts still write to CSV/SQLite, so PostgreSQL ingestion and unified H1/M1 publication are not yet implemented. Configure explicit CORS origins and never expose a local development server directly to the public internet.
 
 ## H1 workflow: features and CSV
 
@@ -194,7 +194,7 @@ For a controlled Windows smoke test using an already authenticated desktop termi
 - [ ] Structured logging, execution metadata, and ingestion checkpoints.
 - [ ] Database migrations and retention strategy.
 - [x] Initial read-only API over the M1 SQLite store.
-- [ ] PostgreSQL/Supabase adapter, schema migrations, and unified H1/M1 data contracts.
+- [x] Initial PostgreSQL/Supabase read adapter and canonical schema artifact.\n- [ ] Provision hosted Supabase database and validate the migration.\n- [ ] PostgreSQL ingestion writer, H1/M1 unification, and ingestion lineage.
 - [ ] Lovable analytics dashboard and public research publication workflow.
 - [ ] Backtesting with fees, spread, slippage, and walk-forward evaluation.
 - [ ] Machine-learning experiments with leakage controls, model tracking, and drift monitoring.
