@@ -864,8 +864,6 @@ def main():
                         conn.commit()
                     continue
 
-                print(linha_ativo)
-
                 if storage_config.backend == "postgresql":
                     resultado = persistir_m1_postgres(
                         postgres_connection, info, rates, inicio_utc, fim_utc
@@ -875,6 +873,11 @@ def main():
                         cursor, symbol, rates, inicio_utc, fim_utc
                     )
                     conn.commit()
+
+                # Keep assets with no in-range candles completely silent.
+                # Print the asset header only when there is data or a quality issue.
+                if resultado["encontrados"] > 0 or resultado["rejeitados"] or resultado["conflitos_banco"]:
+                    print(linha_ativo)
 
                 # Data-quality issues must be visible and must produce a
                 # non-zero process exit status for schedulers and CI callers.
