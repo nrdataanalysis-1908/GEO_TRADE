@@ -114,12 +114,15 @@ def test_writer_uses_one_transaction_and_ignores_exact_replays():
         observed_at=OBSERVED,
     )
     assert connection.transactions == 1
-    assert result == {
-        "instruments_upserted": 1,
-        "candles_received": 1,
-        "candles_inserted": 1,
-        "candles_replayed": 0,
-    }
+    assert result["instruments_upserted"] == 1
+    assert result["candles_received"] == 1
+    assert result["candles_inserted"] == 1
+    assert result["candles_replayed"] == 0
+    assert result["ingestion_run_id"]
+    assert any("INSERT INTO public.ingestion_runs" in call[0]
+               for call in connection.fake_cursor.execute_calls)
+    assert any("UPDATE public.ingestion_runs" in call[0]
+               for call in connection.fake_cursor.execute_calls)
     assert len(connection.fake_cursor.executemany_calls) == 2
     assert "ON CONFLICT (symbol, timeframe, timestamp_utc) DO NOTHING" in (
         connection.fake_cursor.executemany_calls[1][0]
