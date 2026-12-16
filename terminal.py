@@ -196,11 +196,8 @@ def global_market_ingestion(config: dict[str, Any]) -> None:
 
     terminal_path = get_mt5_path(config)
     results: list[tuple[str, int]] = []
-    with console.status("[bright_cyan]Executando motores de ingestão..."):
-        # H1 and M1 are independent, established engines. No symbol or
-        # timeframe selection is exposed in the global ingestion workflow.
-        pass
-
+    # H1 and M1 are independent, established engines. No symbol or
+    # timeframe selection is exposed in the global ingestion workflow.
     h1_status = run_engine(
         "H1 — Market Features & CSV",
         H1_ENGINE,
