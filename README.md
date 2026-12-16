@@ -1,104 +1,77 @@
-# GEO_TRADE
-
+<!-- GEO_TRADE | NR DATA / NR TECH -->
 <p align="center">
-  <strong>Financial Data Engineering · Quantitative Research</strong><br/>
-  A modular foundation for reliable market-data ingestion, reproducible research, and systematic strategy validation.
+  <img src="docs/assets/geotrade-hero.svg" alt="GEO_TRADE — Financial Data Engineering" width="100%"/>
 </p>
 
 <p align="center">
-  <img src="docs/assets/geo-trade-architecture.svg" alt="GEO_TRADE platform architecture" width="100%"/>
+  <a href="https://pypi.org/project/geotrade/"><img src="https://img.shields.io/pypi/v/geotrade?color=60E6FF&label=PyPI&logo=pypi&logoColor=white" alt="PyPI version"/></a>
+  <a href="https://pypi.org/project/geotrade/"><img src="https://img.shields.io/pypi/pyversions/geotrade?color=168AAD&logo=python&logoColor=white" alt="Python versions"/></a>
+  <a href="https://github.com/nrdataanalysis-1908/GEO_TRADE/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/nrdataanalysis-1908/GEO_TRADE/tests.yml?branch=main&label=tests&logo=githubactions&logoColor=white" alt="Tests"/></a>
+  <a href="https://github.com/nrdataanalysis-1908/GEO_TRADE/actions/workflows/publish.yml"><img src="https://img.shields.io/github/actions/workflow/status/nrdataanalysis-1908/GEO_TRADE/publish.yml?label=PyPI%20publish&logo=githubactions&logoColor=white" alt="PyPI publishing workflow"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-168B70.svg" alt="MIT license"/></a>
 </p>
 
 <p align="center">
-  <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white"/>
-  <img alt="MetaTrader 5" src="https://img.shields.io/badge/Source-MetaTrader%205-2B579A"/>
-  <img alt="Data" src="https://img.shields.io/badge/Data-OHLCV%20%7C%20H1%20%7C%20M1-00A6A6"/>
-  <img alt="Storage" src="https://img.shields.io/badge/Storage-CSV%20%7C%20SQLite-168B70"/>
-  <img alt="License" src="https://img.shields.io/badge/License-MIT-64748b"/>
+  <strong>Market-data ingestion · Data quality · Quantitative research · Financial intelligence</strong>
 </p>
 
-## Overview
+<p align="center">
+  <a href="#-vision">Vision</a> ·
+  <a href="#-geotrade-python-package">Python package</a> ·
+  <a href="#-platform-architecture">Architecture</a> ·
+  <a href="#-quick-start">Quick start</a> ·
+  <a href="#-documentation">Documentation</a>
+</p>
 
-GEO_TRADE is an evolving engineering project focused on market-data ingestion, data quality, feature engineering, and quantitative research. The repository currently contains two independent ingestion workflows from MetaTrader 5:
+---
 
-- **H1 feature workflow:** collects hourly candles, validates OHLC records, calculates descriptive technical features, and exports datasets as CSV.
-- **M1 historical workflow:** collects one-minute candles for a Brasília calendar day, converts the requested interval to UTC, and persists candles and instrument metadata in SQLite.
+## 🌐 Vision
 
-The workflows address different research needs and have independent entry points and output formats.
+**GEO_TRADE is a financial data engineering platform designed to transform market data into a reliable foundation for quantitative analysis and market intelligence.**
 
-> Scope transparency: MT5 ingestion, H1 feature calculation, CSV export, and M1 persistence in SQLite are implemented. API services, dashboards, strategy backtesting, machine learning, and broker order execution remain on the development roadmap.
+The platform is broader than its Python package. Its long-term scope encompasses data acquisition, validation, normalization, persistence, processing, quantitative research, analytics, and operational observability.
 
-## Platform architecture
+The engineering principle is straightforward: **reliable decisions require traceable, temporally consistent, and reproducible data.**
 
-| Layer | Responsibility | Status |
-|---|---|---|
-| Market data | MetaTrader 5 terminal | Implemented |
-| Ingestion and quality | H1/M1 extraction, OHLC validation, deduplication, and H1 feature engineering | Initial implementation |
-| Storage and consumption | CSV exports and SQLite persistence | Implemented |
-| Quantitative research and operations | Backtesting, model validation, API, dashboard, and observability | Planned |
+## 🧭 GEO_TRADE Python package
 
-See the [architecture notes](docs/architecture.md) and the [SVG diagram](docs/assets/geo-trade-architecture.svg).
+The `geotrade` package is one component of the platform. Its specific responsibility is **market-data ingestion for a selected instrument, timeframe, and temporal period**.
 
-## Repository structure
+Version **0.1.0** is published on PyPI. The initial package exposes the existing MetaTrader 5 ingestion workflows through a unified command-line entry point, while preserving their distinct processing and persistence behavior.
 
-```text
-GEO_TRADE/
-├── data/
-│   └── exports/                       # Generated files (ignored by Git)
-├── docs/
-│   ├── architecture.md
-│   └── assets/
-│       └── geo-trade-architecture.svg
-├── src/
-│   └── ingestion/
-│       ├── market_ingestion.py        # H1 -> features -> CSV
-│       └── trade2_geo_trade_v2.py     # M1 -> SQLite
-├── tests/
-│   └── test_features.py
-├── .env.example
-├── .gitignore
-├── requirements.txt
-└── README.md
+| Workflow | Data granularity | Current responsibility | Output |
+|---|---|---|---|
+| H1 | 1-hour candles | Historical extraction, OHLC validation, technical feature calculation | CSV |
+| M1 | 1-minute candles | Historical extraction, candle validation, instrument metadata | SQLite |
+
+### Install
+
+```bash
+python -m pip install geotrade
 ```
 
-## H1 workflow: features and CSV
+The MetaTrader 5 Python integration is Windows-specific. On Windows, install the desktop terminal and authenticate an account with access to the requested market history.
 
-The H1 entry point is `src.ingestion.market_ingestion`.
+### Command-line interface
 
-1. Initializes the local MetaTrader 5 terminal and checks account availability.
-2. Resolves the requested symbols or lists the symbols available in the terminal.
-3. Retrieves H1 candles with an additional historical warm-up window for calculations.
-4. Validates required columns, finite and representable timestamps, non-Boolean market values, and OHLC consistency; removes identical duplicate candles and rejects conflicting candles at the same timestamp.
-5. Sorts candles chronologically before calculating candle anatomy, returns, moving averages, RSI, ATR, MACD, Bollinger Bands, and time-based features.
-6. Filters records for the requested UTC day.
-7. Removes duplicates by symbol, timeframe, and timestamp, then exports a consolidated CSV.
+```bash
+geotrade --version
+geotrade --help
+geotrade h1
+geotrade m1
+```
 
-Examples:
+The commands route to the H1 and M1 ingestion workflows already maintained in the repository. Their native options and extraction behavior remain documented in the respective modules.
 
-```powershell
+### Direct workflow execution
+
+Run from the repository root:
+
+```bash
 python -m src.ingestion.market_ingestion
 python -m src.ingestion.market_ingestion --date 2026-08-21
 python -m src.ingestion.market_ingestion --date 2026-08-21 --symbols EURUSD GBPUSD USDJPY
 ```
-
-Indicators are descriptive features, not trading signals or evidence of predictive performance. The latest H1 candle may still be forming.
-
-## M1 workflow: historical candles and SQLite
-
-The M1 entry point is `src/ingestion/trade2_geo_trade_v2.py`. It stores raw one-minute candle fields in OHLCV format and instrument metadata; it does not calculate technical indicators.
-
-Key behaviors:
-
-- Interprets `--date` as a Brasília calendar date (UTC−03:00); by default, it processes the previous Brasília day.
-- Converts local-day boundaries to UTC and applies a half-open interval: `[start, end)`.
-- Stores timestamps in UTC and Brasília time for each candle.
-- Validates each M1 candle before persistence: finite and positive prices, consistent OHLC bounds, and non-negative integer volume/spread fields; Boolean values and invalid records are rejected before writing to SQLite.
-- Uses a unique key on `(symbol, timeframe, timestamp_utc)` and `INSERT OR IGNORE` to make repeated imports idempotent.
-- Updates instrument metadata without replacing the main record.
-- Reports processed instruments, candles found and inserted, errors, and database totals; rejected market records can be inspected in each symbol's output.
-- Can optionally open DB Browser for SQLite after execution.
-
-Examples (PowerShell):
 
 ```powershell
 python .\src\ingestion\trade2_geo_trade_v2.py
@@ -107,69 +80,114 @@ python .\src\ingestion\trade2_geo_trade_v2.py --symbols EURUSD GBPUSD
 python .\src\ingestion\trade2_geo_trade_v2.py --no-open-db
 ```
 
-Optional arguments:
+The H1 workflow calculates descriptive candle and technical features, including returns, moving averages, RSI, ATR, MACD, and Bollinger Bands. The M1 workflow persists validated raw OHLCV candles and instrument metadata; it does not calculate technical indicators.
 
-- `--date YYYY-MM-DD`: Brasília calendar date to extract.
-- `--symbols`: one or more MT5 instrument symbols; without this argument, the script lists the terminal's symbols.
-- `--terminal-path`: path to `terminal64.exe`.
-- `--db-path`: SQLite database destination (default: `~/Downloads/geo_trade_completo.db`).
-- `--no-open-db`: skips the optional DB Browser launch.
+> Indicators are descriptive analytical features, not trading recommendations or evidence of predictive performance. Historical extraction depends on the data available from the connected broker and MetaTrader 5 terminal.
 
-The M1 script requires the Python packages `MetaTrader5` and `colorama`. The terminal must be installed, running or available for launch at the configured path, and authenticated with access to the requested market history.
+## 🏗️ Platform architecture
 
-## Requirements
+The platform is organized around distinct engineering responsibilities:
 
-- Windows with the MetaTrader 5 desktop terminal installed.
-- A valid account authenticated in the terminal.
+```mermaid
+flowchart LR
+    A["Market Sources<br/>MetaTrader 5"] --> B["Ingestion<br/>H1 · M1"]
+    B --> C["Data Quality<br/>Validation · Deduplication"]
+    C --> D["Storage<br/>CSV · SQLite"]
+    D --> E["Processing<br/>Features · Normalization"]
+    E --> F["Quantitative Research<br/>Backtesting · Evaluation"]
+    F --> G["Market Intelligence<br/>Analytics · Monitoring"]
+    classDef source fill:#0b2635,stroke:#60E6FF,color:#eafaff
+    classDef core fill:#102b35,stroke:#60E6FF,color:#eafaff
+    classDef future fill:#10291f,stroke:#36c98b,color:#eafff2
+    class A source
+    class B,C,D core
+    class E,F,G future
+```
+
+<p align="center">
+  <img src="docs/assets/geo-trade-architecture.svg" alt="GEO_TRADE technical architecture" width="100%"/>
+</p>
+
+| Domain | Responsibility | Current maturity |
+|---|---|---|
+| Market connectivity | MetaTrader 5 terminal and broker-provided history | Implemented |
+| Ingestion | H1 and M1 historical extraction | Initial implementation |
+| Data quality | OHLC/OHLCV validation, duplicate handling, temporal controls | Implemented in current workflows |
+| Persistence | CSV exports and SQLite storage | Implemented |
+| Feature engineering | Descriptive technical and candle features for H1 | Initial implementation |
+| Quantitative research | Backtesting, model evaluation, and experimentation | Roadmap |
+| Intelligence and operations | Analytics interfaces, API, observability, and monitoring | Roadmap |
+
+The architecture diagram and implementation notes are maintained separately from the package installation interface.
+
+## ⚙️ Quick start — development environment
+
+### Requirements
+
 - Python 3.10 or newer.
-- Dependencies listed in `requirements.txt`.
+- Windows for the MetaTrader 5 Python integration.
+- MetaTrader 5 desktop terminal installed and authenticated.
+- Access to the requested symbols and historical data.
+- Dependencies declared in `requirements.txt`.
 
-## Setup (PowerShell)
+### Clone and install
 
 ```powershell
+git clone https://github.com/nrdataanalysis-1908/GEO_TRADE.git
+Set-Location .\GEO_TRADE
+
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-If script activation is restricted, invoke the virtual environment's interpreter directly.
+### Run tests
 
-## Tests
-
-```powershell
+```bash
 python -m pytest
 ```
 
-Automated tests cover chronological feature calculation, H1 schema/timestamp/duplicate quality controls, M1 OHLCV type and value validation, SQLite idempotency, and date boundaries between Brasília and UTC. Real-environment M1 extraction still depends on a locally authenticated MT5 terminal and must be tested in that environment.
+Automated tests cover chronological feature calculation, H1 schema and timestamp validation, duplicate-candle quality controls, M1 OHLCV validation, SQLite idempotency, and Brasília-to-UTC date boundaries. Live extraction still requires validation against an authenticated MetaTrader 5 terminal.
 
-## Engineering principles
+## 🧪 Data engineering principles
 
-- Explicit UTC timestamps and documented time-zone conversion.
-- Additional historical warm-up data before calculating rolling indicators.
-- Temporal discipline and chronological validation for future machine-learning work.
-- Data-quality checks, deterministic identifiers, and reproducible exports.
-- Idempotent persistence for repeated M1 imports.
-- Credentials and generated market data excluded from version control.
-- No profitability claims without out-of-sample evidence and realistic costs.
+- **Temporal integrity:** explicit UTC timestamps and documented Brasília calendar boundaries.
+- **Data contracts:** validate schema, numeric values, OHLC relationships, and volume fields before persistence.
+- **Deterministic ingestion:** stable keys and idempotent imports for repeated M1 extraction.
+- **Reproducibility:** chronological processing, documented transformations, and traceable outputs.
+- **Research discipline:** prevent temporal leakage and evaluate strategies with realistic fees, spread, and slippage.
+- **Operational safety:** keep credentials, account identifiers, and private market datasets out of version control.
 
-## Development roadmap
+## 🗺️ Development roadmap
 
-- [x] Initial MT5 H1 ingestion and CSV export.
-- [x] OHLC validation and initial technical feature implementation.
+- [x] MetaTrader 5 H1 historical ingestion and CSV export.
+- [x] H1 OHLC validation and initial technical feature engineering.
 - [x] M1 historical ingestion and SQLite persistence.
-- [x] Repository documentation and architecture diagram.
-- [ ] Automated integration test with an active MT5 terminal.
-- [ ] Structured logging, execution metadata, and ingestion checkpoints.
-- [ ] Database migrations and retention strategy.
-- [ ] API and analytics dashboard.
+- [x] Initial package structure, CLI, and PyPI publication pipeline.
+- [x] GEO_TRADE 0.1.0 package published to PyPI.
+- [ ] Automated integration tests with an active MetaTrader 5 terminal.
+- [ ] Structured logs, execution metadata, and ingestion checkpoints.
+- [ ] Database migrations, retention policies, and broader storage strategy.
+- [ ] API layer and analytics dashboard.
 - [ ] Backtesting with fees, spread, slippage, and walk-forward evaluation.
 - [ ] Machine-learning experiments with leakage controls, model tracking, and drift monitoring.
+- [ ] Platform observability and operational monitoring.
 
-## Security
+## 📚 Documentation
+
+- [Architecture notes](docs/architecture.md)
+- [M1 data contract](docs/m1-data-contract.md)
+- [M1 operational runbook](docs/m1-runbook.md)
+- [GitHub Actions — tests](.github/workflows/tests.yml)
+- [GitHub Actions — PyPI publishing](.github/workflows/publish.yml)
+- [PyPI package](https://pypi.org/project/geotrade/)
+- [GitHub repository](https://github.com/nrdataanalysis-1908/GEO_TRADE)
+
+## 🔐 Security
 
 Never commit broker credentials, passwords, API keys, `.env` files, terminal data directories, account identifiers, or private raw datasets. Use public sample data in demonstrations.
 
-## Disclaimer
+## ⚖️ Disclaimer
 
-GEO_TRADE is a software engineering and quantitative research project. It does not provide investment advice and currently does not implement real-time order execution.
+GEO_TRADE is a software engineering and quantitative research project. It does not provide investment advice. The current package focuses on historical market-data ingestion and does not implement broker order execution.
