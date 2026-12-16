@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geotrade"
+version = "0.1.0"
+description = "Market-data ingestion and quantitative research foundations for MetaTrader 5."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [
+  { name = "Nadison Roberto" }
+]
+keywords = [
+  "finance",
+  "market-data",
+  "MetaTrader5",
+  "quantitative-research",
+  "data-engineering",
+  "OHLCV"
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Office/Business :: Financial",
+  "Topic :: Scientific/Engineering :: Information Analysis"
+]
+dependencies = [
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "colorama>=0.4.6",
+  "MetaTrader5>=5.0.45; platform_system == 'Windows'"
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest>=8.0"
+]
+
+[project.scripts]
+geotrade = "src.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/nrdataanalysis-1908/GEO_TRADE"
+Repository = "https://github.com/nrdataanalysis-1908/GEO_TRADE"
+Issues = "https://github.com/nrdataanalysis-1908/GEO_TRADE/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src", "src.*"]
