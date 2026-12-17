@@ -6,6 +6,7 @@ import tempfile
 import re
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 try:
     import MetaTrader5 as mt5
@@ -27,8 +28,9 @@ DEFAULT_TERMINAL = r"C:\Program Files\MetaTrader 5\terminal64.exe"
 
 def parse_args():
     parser = argparse.ArgumentParser(description="GEO_TRADE | MT5 H1 market ingestion")
-    parser.add_argument("--date", default=datetime.now(timezone.utc).date().isoformat(),
-                        help="UTC date YYYY-MM-DD; defaults to current UTC date")
+    default_day = datetime.now(ZoneInfo("America/Sao_Paulo")).date() - timedelta(days=1)
+    parser.add_argument("--date", default=default_day.isoformat(),
+                        help="Brasilia calendar date YYYY-MM-DD; defaults to previous day")
     parser.add_argument("--symbols", nargs="+", help="Optional MT5 symbols; default: all symbols")
     parser.add_argument("--terminal-path", default=DEFAULT_TERMINAL)
     parser.add_argument("--output-dir", type=Path, default=ROOT / "data" / "exports")
@@ -39,8 +41,10 @@ def utc_bounds(day_text):
     if not isinstance(day_text, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_text):
         raise ValueError("date must use YYYY-MM-DD")
     selected = date.fromisoformat(day_text)
-    start = datetime.combine(selected, time.min, tzinfo=timezone.utc)
-    return start, start + timedelta(days=1)
+    brasilia = ZoneInfo("America/Sao_Paulo")
+    local_start = datetime.combine(selected, time.min, tzinfo=brasilia)
+    local_end = local_start + timedelta(days=1)
+    return local_start.astimezone(timezone.utc), local_end.astimezone(timezone.utc)
 
 
 def add_features(rates, symbol, timeframe=TIMEFRAME_NAME):

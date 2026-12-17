@@ -146,9 +146,10 @@ def test_h1_validation_returns_bars_in_chronological_order():
     assert clean["time"].is_monotonic_increasing
 
 
-def test_utc_day_bounds_are_one_day():
+def test_brasilia_day_bounds_are_one_day():
     start, end = utc_bounds("2026-08-21")
-    assert str(start) == "2026-08-21 00:00:00+00:00"
+    assert str(start) == "2026-08-21 03:00:00+00:00"
+    assert str(end) == "2026-08-22 03:00:00+00:00"
     assert (end - start).total_seconds() == 86400
 
 
