@@ -168,36 +168,55 @@ def run_engine(label: str, script: Path, selected_date: date, terminal_path: str
 
 
 def global_market_ingestion(config: dict[str, Any]) -> None:
+    """Run the complete H1 + M1 ingestion using one date input only."""
     header()
-    console.print("[bold bright_cyan]GLOBAL MARKET INGESTION[/bold bright_cyan]\n")
+    console.print("[bold bright_cyan]GLOBAL MARKET INGESTION[/bold bright_cyan]")
+    console.print(
+        Panel(
+            "[white]Extração histórica global[/white]\n"
+            "[bright_cyan]Universo:[/bright_cyan] todos os instrumentos disponibilizados pela corretora no MT5\n"
+            "[bright_cyan]Timeframes:[/bright_cyan] H1 + M1\n"
+            "[bright_cyan]Execução:[/bright_cyan] motores Python oficiais, sem seleção manual de ativos",
+            border_style="bright_cyan",
+            box=box.ROUNDED,
+            padding=(1, 2),
+        )
+    )
+
     default_date = default_ingestion_date()
     raw_date = Prompt.ask(
-        "Data da extração (Brasília)",
-        default=default_date.isoformat(),
+        "[bold bright_cyan]Data da extração (DD/MM/AAAA)[/bold bright_cyan]",
+        default=default_date.strftime("%d/%m/%Y"),
+        show_default=True,
     )
     try:
         selected_date = parse_date_input(raw_date)
     except ValueError as exc:
         console.print(f"[red]{exc}[/red]")
-        pause()
         return
 
     today = datetime.now(BRASILIA).date()
     if selected_date > today:
         console.print("[red]A data não pode estar no futuro.[/red]")
-        pause()
         return
 
-    if not Confirm.ask(
-        f"Executar ingestão global H1 + M1 para {selected_date:%d/%m/%Y}?",
-        default=True,
-    ):
-        return
+    console.print()
+    console.print(
+        Panel(
+            f"[bold white]Iniciando ingestão global[/bold white]\n"
+            f"[bright_cyan]Data:[/bright_cyan] {selected_date:%d/%m/%Y}\n"
+            "[bright_cyan]Escopo:[/bright_cyan] todos os instrumentos retornados por mt5.symbols_get()\n"
+            "[bright_cyan]Motores:[/bright_cyan] H1 e M1",
+            border_style="green",
+            box=box.ROUNDED,
+        )
+    )
 
     terminal_path = get_mt5_path(config)
     results: list[tuple[str, int]] = []
-    # H1 and M1 are independent, established engines. No symbol or
-    # timeframe selection is exposed in the global ingestion workflow.
+
+    # Both established engines enumerate the broker's complete MT5 symbol
+    # universe when --symbols is omitted. Keep their extraction logic intact.
     h1_status = run_engine(
         "H1 — Market Features & CSV",
         H1_ENGINE,
@@ -216,7 +235,7 @@ def global_market_ingestion(config: dict[str, Any]) -> None:
     )
     results.append(("M1", m1_status))
 
-    table = Table(title="Resultado da ingestão", box=box.ROUNDED)
+    table = Table(title="Resultado da ingestão global", box=box.ROUNDED)
     table.add_column("Motor", style="bright_cyan")
     table.add_column("Exit code", justify="right")
     table.add_column("Estado")
@@ -224,7 +243,14 @@ def global_market_ingestion(config: dict[str, Any]) -> None:
         state = "[green]Concluído[/green]" if code == 0 else "[red]Com erro[/red]"
         table.add_row(name, str(code), state)
     console.print(table)
-    pause()
+
+    if all(code == 0 for _, code in results):
+        console.print("\n[bold green]Ingestão global finalizada.[/bold green]")
+    else:
+        console.print(
+            "\n[bold yellow]Ingestão encerrada com falha em pelo menos um motor. "
+            "Consulte os logs acima.[/bold yellow]"
+        )
 
 
 def instrument_catalog(config: dict[str, Any]) -> None:
@@ -429,50 +455,9 @@ def _module_available(module_name: str) -> bool:
 
 
 def main() -> None:
+    """Start the terminal directly in the single-input global ingestion flow."""
     config = load_config()
-    actions = {
-        "1": lambda: global_market_ingestion(config),
-        "2": lambda: instrument_catalog(config),
-        "3": lambda: metatrader_connection(config),
-        "4": ingestion_history,
-        "5": lambda: system_diagnostics(config),
-    }
-
-    while True:
-        header()
-        menu = Table(
-            box=box.ROUNDED,
-            border_style="bright_cyan",
-            show_header=False,
-            pad_edge=True,
-        )
-        menu.add_column("Opção", style="bold bright_cyan", width=8)
-        menu.add_column("Módulo", style="white")
-        menu.add_row("[01]", "Global Market Ingestion")
-        menu.add_row("[02]", "Instrument Catalog")
-        menu.add_row("[03]", "MetaTrader Connection")
-        menu.add_row("[04]", "Ingestion History")
-        menu.add_row("[05]", "System Diagnostics")
-        menu.add_row("[0]", "Exit terminal")
-        console.print(
-            Panel(
-                menu,
-                title="[bold bright_cyan]MAIN MENU[/bold bright_cyan]",
-                border_style="bright_cyan",
-            )
-        )
-        choice = Prompt.ask(
-            "Selecione uma opção",
-            choices=["0", "1", "2", "3", "4", "5"],
-            default="1",
-        )
-        if choice == "0":
-            console.print(
-                "\n[bright_cyan]GEO_TRADE encerrado. NR DATA / NR TECH.[/bright_cyan]"
-            )
-            return
-        actions[choice]()
-
+    global_market_ingestion(config)
 
 if __name__ == "__main__":
     try:
