@@ -41,7 +41,7 @@ init(autoreset=True)
 
 AZUL = Fore.LIGHTBLUE_EX
 CIANO = Fore.LIGHTCYAN_EX
-AMARELO = Fore.LIGHTYELLOW_EX
+AMARELO = Fore.LIGHTCYAN_EX
 VERMELHO = Fore.LIGHTRED_EX
 BRANCO = Fore.LIGHTWHITE_EX
 VERDE = Fore.LIGHTGREEN_EX
@@ -560,9 +560,7 @@ def main():
         if conta is None:
             raise RuntimeError(f"MT5 account is not authenticated: {mt5.last_error()}")
         print(CIANO + f"  Versao MT5 : {versao}")
-        print(CIANO + f"  Servidor   : {conta.server}")
-        print(CIANO + f"  Moeda      : {conta.currency}")
-        print(CIANO + f"  Saldo      : {conta.balance}")
+        print(CIANO + "  Account authentication : verified")
 
         conn = preparar_banco(db_path)
         cursor = conn.cursor()
@@ -621,7 +619,7 @@ def main():
 
                 if len(rates) == 0:
                     sem_dados += 1
-                    print(AMARELO + "   ⚠ Nenhum candle disponivel para o periodo.")
+                    
                     conn.commit()
                     continue
 
@@ -632,7 +630,7 @@ def main():
 
                 if resultado["encontrados"] == 0:
                     sem_dados += 1
-                    print(AMARELO + "   ⚠ Nenhum candle dentro do intervalo solicitado.")
+                    
                     continue
 
                 com_dados += 1
