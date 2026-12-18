@@ -589,15 +589,22 @@ def main():
         print(AZUL + " EXTRACTION STARTED ")
         print(AZUL + "═" * 80)
 
+        candles_encontrados_total = 0
+        intervalo_progresso = max(1, total_ativos // 50)
+
+        def report_progress(indice):
+            if indice % intervalo_progresso == 0 or indice == total_ativos:
+                percentual = indice / max(1, total_ativos) * 100
+                print(AZUL + f"PROGRESS {indice:,}/{total_ativos:,} ({percentual:.1f}%) | "
+                             f"data: {com_dados:,} instruments | "
+                             f"candles: {candles_encontrados_total:,} | errors: {erros:,}")
+
+        print(CIANO + f"Universe loaded: {total_ativos:,} instruments | timeframe: M1 | date: {data_alvo:%Y-%m-%d}")
+        print(CIANO + "Instruments without available history are omitted.")
+
         for indice, info in enumerate(ativos, start=1):
             symbol = info.name
             processados += 1
-
-            print(
-                AZUL + f"[{indice:04d}/{total_ativos:04d}] "
-                + CIANO + f"{symbol:<18}"
-                + BRANCO + f" | {TIMEFRAME_NOME} | {data_alvo:%d/%m/%Y}"
-            )
 
             try:
                 if not mt5.symbol_select(symbol, True):
@@ -615,12 +622,13 @@ def main():
                     erros += 1
                     print(AMARELO + f"   ⚠ MT5 returned no history: {mt5.last_error()}")
                     conn.rollback()
+                    report_progress(indice)
                     continue
 
                 if len(rates) == 0:
                     sem_dados += 1
-                    
                     conn.commit()
+                    report_progress(indice)
                     continue
 
                 resultado = gravar_candles(
@@ -630,17 +638,20 @@ def main():
 
                 if resultado["encontrados"] == 0:
                     sem_dados += 1
-                    
+                    report_progress(indice)
                     continue
 
                 com_dados += 1
                 novos_candles += resultado["inseridos"]
+                candles_encontrados_total += resultado["encontrados"]
 
                 primeiro = resultado["primeiro"].strftime("%H:%M:%S UTC")
                 ultimo = resultado["ultimo"].strftime("%H:%M:%S UTC")
 
-                print(CIANO + f"   ✓ Candles retrieved : {resultado['encontrados']:>6}")
-                print(CIANO + f"   ✓ New records stored      : {resultado['inseridos']:>6}")
+                print(CIANO + f"✓ [{indice:,}/{total_ativos:,}] {symbol:<16} | "
+                             f"{resultado['encontrados']:,} candles | "
+                             f"{resultado['inseridos']:,} new | "
+                             f"accumulated: {candles_encontrados_total:,}")
                 if resultado["rejeitados"]:
                     print(AMARELO + f"   ⚠ Rejected candles  : {resultado['rejeitados']:>6}")
                 if resultado["conflitos_banco"]:
@@ -655,6 +666,7 @@ def main():
                 erros += 1
                 print(VERMELHO + f"   ✗ INSTRUMENT ERROR {symbol}: {erro_ativo}")
 
+            report_progress(indice)
             time.sleep(PAUSA_ATIVO)
 
         conn.commit()
