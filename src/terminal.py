@@ -39,16 +39,15 @@ def _line(char: str = "─", width: int = 76) -> str:
 def _logo() -> None:
     globe = [
         "                 .────────────.",
-        "             .─'  ╭────────╮  '─.",
-        "          .─'     │ ╭────╮ │     '─.",
-        "        .'        │ │ ◇  │ │        '.",
-        "       /      ────┤ │    │ ├────      \\",
-        "      |           │ ╰────╯ │           |",
-        "       \\          ╰────────╯          /",
-        "        '.                          .'",
-        "          '─.__________________.─'",
-    ]
-    print(C + "\n".join(globe))
+        "             .─'   ╭────────╮   '─.",
+        "          .─'      /  ╭──╮  \\\\      '─.",
+        "        .'        |  /    \\\\  |        '.",
+        "       /      ────|─|      |─|────      \\\\",
+        "      |           |  \\\\    /  |           |",
+        "       \\\\          \\\\  ╰──╯  /           /",
+        "        '.          '──────'          .'",
+        "          '─.____________________.─'"
+    ]    print(C + "\n".join(globe))
     print()
     print(C + "  MARKET INTELLIGENCE")
     print(W + "  GEO_TRADE")
@@ -246,7 +245,7 @@ def _execution_history() -> None:
                 color = G if workflow.get("exit_code") == 0 else R
                 print(color + f"    {workflow.get('workflow')}: {workflow.get('status')} (code {workflow.get('exit_code')})")
             print(DIM + "  " + _line("·", 68))
-    print(DIM + f"\n  Histórico local: {HISTORY_FILE}")
+    print(DIM + f"\n  Local history: {HISTORY_FILE}")
     _pause()
 
 
