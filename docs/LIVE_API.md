@@ -34,7 +34,7 @@ For local development only:
 python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
+The local query console is available at `http://127.0.0.1:8000/docs`. It provides a dark editor, JSON response viewer, and JSON/CSV export.
 
 ## Endpoints
 
@@ -63,3 +63,26 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/v1/mt5/tick/EURUSD" -Headers $
 - The API key is a first protective layer, not a substitute for HTTPS, network restrictions, secret rotation, rate limiting, and production-grade identity management.
 - Keep the API bound to `127.0.0.1` during local development. A hosted Lovable frontend cannot reach this localhost address. Remote integration requires a deliberately configured HTTPS reverse proxy or private tunnel, with authentication and network controls.
 - Never expose the MT5 terminal or account credentials to the browser. The frontend should call the protected API through a server-side integration layer.
+
+
+## Query console
+
+The console accepts a compact GraphQL-style query. Each field is executed as an authenticated REST request and the responses are grouped in the result panel.
+
+```graphql
+query {
+  status
+  account
+  symbols(limit: 100, search: "EUR")
+  tick(symbol: "EURUSD")
+}
+```
+
+Supported fields:
+
+- `status` — MT5 terminal connection and authentication status.
+- `account` — protected account metrics.
+- `symbols(limit: 100, search: "EUR")` — instrument catalog with optional limit and name filter.
+- `tick(symbol: "EURUSD")` — latest quote for one instrument.
+
+The API key is entered in the local console and sent in the `X-API-Key` header. It is not embedded in the query or exported response. Keep the console bound to localhost; do not expose it as a public frontend.
