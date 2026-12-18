@@ -33,6 +33,7 @@ except ImportError:  # MT5 is only needed by the live terminal entry point.
 from colorama import Fore, init
 
 from src.terminal_ui import completed, instrument, progress, section
+from src.mt5_session import MT5ConnectionLost, initialize_session
 
 
 # ============================================================
@@ -547,8 +548,8 @@ def main():
 
     try:
         print(AZUL + "▸ INITIALIZING METATRADER 5...")
-        if not mt5.initialize(path=args.terminal_path, timeout=120000):
-            print(VERMELHO + f"✗ MT5 initialization failed: {mt5.last_error()}")
+        if not initialize_session(mt5, args.terminal_path):
+            print(VERMELHO + f"✗ MT5 initialization/session verification failed: {mt5.last_error()}")
             return 1
 
         mt5_inicializado = True
@@ -603,23 +604,49 @@ def main():
 
             try:
                 if not mt5.symbol_select(symbol, True):
-                    erros += 1
-                    print(AMARELO + f"   ⚠ Unable to select instrument: {mt5.last_error()}")
-                    report_progress(indice)
-                    continue
+                    error = mt5.last_error()
+                    if int(error[0]) in {-10004, -10003, -10002}:
+                        conn.rollback()
+                        if not initialize_session(mt5, args.terminal_path):
+                            raise MT5ConnectionLost(
+                                f"Unable to restore MT5 IPC session: {mt5.last_error()}"
+                            )
+                        if not mt5.symbol_select(symbol, True):
+                            raise MT5ConnectionLost(
+                                f"MT5 IPC recovery did not restore symbol selection: {mt5.last_error()}"
+                            )
+                    else:
+                        erros += 1
+                        print(CIANO + f"   Instrument selection failed: {error}")
+                        report_progress(indice)
+                        continue
 
                 gravar_metadados_ativo(cursor, info)
 
-                rates = mt5.copy_rates_range(
-                    symbol, TIMEFRAME, inicio_utc, fim_utc
-                )
-
+                rates = mt5.copy_rates_range(symbol, TIMEFRAME, inicio_utc, fim_utc)
                 if rates is None:
-                    erros += 1
-                    print(AMARELO + f"   ⚠ MT5 returned no history: {mt5.last_error()}")
-                    conn.rollback()
-                    report_progress(indice)
-                    continue
+                    error = mt5.last_error()
+                    if int(error[0]) in {-10004, -10003, -10002}:
+                        conn.rollback()
+                        if not initialize_session(mt5, args.terminal_path):
+                            raise MT5ConnectionLost(
+                                f"Unable to restore MT5 IPC session: {mt5.last_error()}"
+                            )
+                        if not mt5.symbol_select(symbol, True):
+                            raise MT5ConnectionLost(
+                                f"MT5 IPC recovery did not restore symbol selection: {mt5.last_error()}"
+                            )
+                        rates = mt5.copy_rates_range(symbol, TIMEFRAME, inicio_utc, fim_utc)
+                    if rates is None:
+                        if int(mt5.last_error()[0]) in {-10004, -10003, -10002}:
+                            raise MT5ConnectionLost(
+                                f"MT5 IPC remained unavailable after recovery: {mt5.last_error()}"
+                            )
+                        erros += 1
+                        print(CIANO + f"   MT5 history unavailable: {mt5.last_error()}")
+                        conn.rollback()
+                        report_progress(indice)
+                        continue
 
                 if len(rates) == 0:
                     sem_dados += 1
@@ -654,6 +681,9 @@ def main():
                 print(BRANCO + f"   │ Low              : {resultado['minima']}")
                 print(CIANO + "   └────────────────────────────────────────────────────")
 
+            except MT5ConnectionLost:
+                conn.rollback()
+                raise
             except Exception as erro_ativo:
                 conn.rollback()
                 erros += 1
