@@ -139,7 +139,7 @@ def branded_docs() -> HTMLResponse:
             <button id="sample">LOAD SAMPLE</button>
             <button id="clear">CLEAR</button>
           </div>
-          <div class="footer">SUPPORTED FIELDS: status · account · symbols(limit, search) · tick(symbol)</div>
+          <div class="footer">SUPPORTED FIELDS: status · account · symbols · tick · candles(symbol, timeframe, limit)</div>
         </div>
       </article>
       <article class="pane">
@@ -311,7 +311,7 @@ def mt5_account() -> dict[str, Any]:
                     status_code=503,
                     detail=f"Account information is unavailable: {mt5.last_error()}",
                 )
-            # Sensitive credentials are never returned. This endpoint is API-key protected.
+            # Sensitive credentials are never returned; this local API is intentionally unauthenticated.
             return {
                 "login": getattr(account, "login", None),
                 "server": getattr(account, "server", None),
