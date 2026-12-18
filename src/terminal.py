@@ -184,12 +184,12 @@ def _mt5_session(action: Callable) -> None:
     connected = False
     try:
         if not mt5.initialize(path=DEFAULT_TERMINAL, timeout=120000):
-            print(R + f"  Falha ao inicializar MT5: {mt5.last_error()}")
+            print(R + f"  Failed to initialize MT5: {mt5.last_error()}")
             return
         connected = True
         action(mt5)
     except Exception as exc:
-        print(R + f"  Erro na consulta MT5: {exc}")
+        print(R + f"  MT5 query error: {exc}")
     finally:
         if connected:
             mt5.shutdown()
@@ -204,10 +204,10 @@ def _universe() -> None:
             print(R + f"  symbols_get falhou: {mt5.last_error()}")
             return
         visible = sum(bool(getattr(item, "visible", False)) for item in symbols)
-        print(C + f"  Instrumentos retornados pelo servidor: {len(symbols):,}")
-        print(C + f"  Instrumentos visíveis no Market Watch: {visible:,}")
-        print(DIM + "\n  A ingestão utiliza o universo retornado por symbols_get().")
-        print(DIM + "  Disponibilidade e histórico dependem do servidor MT5 conectado.")
+        print(C + f"  Instruments returned by server: {len(symbols):,}")
+        print(C + f"  Instruments visible in Market Watch: {visible:,}")
+        print(DIM + "\n  Ingestion uses the universe returned by symbols_get().")
+        print(DIM + "  Instrument availability and history depend on the connected MT5 server.")
 
     _mt5_session(show)
     _pause()
@@ -220,12 +220,10 @@ def _diagnostics() -> None:
         print(C + f"  MT5 version : {mt5.version()}")
         account = mt5.account_info()
         if account is None:
-            print(Y + f"  Conta não autenticada: {mt5.last_error()}")
+            print(Y + f"  Account not authenticated: {mt5.last_error()}")
         else:
             print(G + "  Conexão autenticada")
-            print(C + f"  Login      : {account.login}")
-            print(C + f"  Servidor   : {account.server}")
-            print(C + f"  Moeda      : {account.currency}")
+            print(C + "  Account authentication : verified")
         terminal = mt5.terminal_info()
         if terminal is not None:
             print(C + f"  Terminal   : {getattr(terminal, 'name', 'MetaTrader 5')}")
