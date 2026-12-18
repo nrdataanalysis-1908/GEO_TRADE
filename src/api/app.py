@@ -69,82 +69,173 @@ def branded_docs() -> HTMLResponse:
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#05080D">
-  <title>GEO_TRADE | API Console</title>
+  <title>GEO_TRADE | Query Console</title>
   <link rel="icon" type="image/svg+xml" href="https://raw.githubusercontent.com/nrdataanalysis-1908/GEO_TRADE/feature/geotrade-live-api/docs/assets/geotrade-hero.svg">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
   <style>
-    :root { color-scheme: dark; --bg:#05080D; --panel:#0A111B; --panel2:#0D1926; --cyan:#60E6FF; --blue:#079BFF; --line:rgba(96,230,255,.22); --muted:#91A9B9; }
+    :root { color-scheme: dark; --bg:#05080D; --panel:#0A111B; --panel2:#0D1926; --cyan:#60E6FF; --blue:#079BFF; --line:rgba(96,230,255,.20); --muted:#91A9B9; --white:#F2FAFF; }
     * { box-sizing:border-box; }
-    html, body { margin:0; min-height:100%; background:var(--bg); color:#EAF8FF; font-family:Inter,Segoe UI,Arial,sans-serif; }
-    body { background-image:radial-gradient(ellipse at 80% 0%,rgba(0,153,255,.12),transparent 38%),linear-gradient(180deg,#05080D 0%,#07101A 100%); }
-    .brand-shell { max-width:1440px; margin:0 auto; padding:26px 34px 8px; }
-    .brand-card { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:18px; background:#050B13; box-shadow:0 0 38px rgba(0,153,255,.10),inset 0 0 28px rgba(96,230,255,.035); }
-    .brand-card img { display:block; width:100%; max-height:260px; object-fit:cover; object-position:center; }
-    .brand-meta { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:13px 20px; border-top:1px solid var(--line); background:rgba(5,12,20,.94); }
-    .brand-meta strong { color:var(--cyan); font-size:12px; letter-spacing:2.8px; }
-    .brand-meta span { color:var(--muted); font-size:11px; letter-spacing:1.8px; }
-    .live-dot { display:inline-block; width:7px; height:7px; margin-right:8px; border-radius:50%; background:#39E6A5; box-shadow:0 0 12px #39E6A5; }
-    #swagger-ui { max-width:1440px; margin:0 auto; padding:10px 34px 50px; }
-    .swagger-ui, .swagger-ui .info, .swagger-ui .scheme-container, .swagger-ui .opblock-tag, .swagger-ui section.models { color:#EAF8FF; }
-    .swagger-ui .topbar { display:none; }
-    .swagger-ui .info { margin:24px 0 28px; }
-    .swagger-ui .info .title { color:#F1FAFF; font-size:30px; letter-spacing:1px; }
-    .swagger-ui .info p, .swagger-ui .info li, .swagger-ui .markdown p { color:#A9C0CF; }
-    .swagger-ui .info a, .swagger-ui a { color:var(--cyan); }
-    .swagger-ui .scheme-container, .swagger-ui .opblock, .swagger-ui section.models { background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 28px rgba(0,0,0,.22); }
-    .swagger-ui .opblock-tag { border-bottom:1px solid var(--line); color:var(--cyan); font-size:17px; }
-    .swagger-ui .opblock .opblock-summary { border-color:rgba(96,230,255,.13); }
-    .swagger-ui .opblock .opblock-summary-description, .swagger-ui .opblock .opblock-summary-path, .swagger-ui .opblock .opblock-summary-method { color:#EAF8FF; }
-    .swagger-ui .opblock.opblock-get { background:rgba(0,153,255,.075); border-color:rgba(0,163,255,.45); }
-    .swagger-ui .opblock.opblock-get .opblock-summary-method { background:#087FC8; }
-    .swagger-ui .opblock .opblock-section-header { background:#0D1B2A; box-shadow:none; }
-    .swagger-ui .opblock .opblock-section-header h4, .swagger-ui label, .swagger-ui .tab li, .swagger-ui .response-col_status { color:#DDF6FF; }
-    .swagger-ui table thead tr td, .swagger-ui table thead tr th { color:var(--cyan); border-bottom:1px solid var(--line); }
-    .swagger-ui table tbody tr td { color:#C4D7E3; border-bottom:1px solid rgba(96,230,255,.08); }
-    .swagger-ui input, .swagger-ui select, .swagger-ui textarea { background:#050B13; color:#EAF8FF; border:1px solid rgba(96,230,255,.3); border-radius:6px; }
-    .swagger-ui .btn { border-radius:6px; }
-    .swagger-ui .btn.execute { background:linear-gradient(100deg,#087FC8,#00A9D8); border:0; color:white; box-shadow:0 0 16px rgba(0,163,255,.2); }
-    .swagger-ui .btn.authorize { color:var(--cyan); border-color:var(--cyan); }
-    .swagger-ui .authorization__btn svg { fill:var(--cyan); }
-    .swagger-ui .model-box, .swagger-ui .model-container { background:#08131F; }
-    .swagger-ui .highlight-code, .swagger-ui .microlight { background:#03070C !important; color:#BCEEFF !important; }
-    .swagger-ui .response, .swagger-ui .responses-inner { background:#08131F; }
-    .swagger-ui .copy-to-clipboard { background:#10263A; }
-    .swagger-ui .markdown code, .swagger-ui code { color:#8FEAFF; }
-    .swagger-ui .parameter__name, .swagger-ui .parameter__type { color:#EAF8FF; }
-    .swagger-ui .servers-title, .swagger-ui .servers label { color:var(--muted); }
-    @media(max-width:700px) { .brand-shell{padding:12px 12px 4px}.brand-card img{max-height:180px;object-fit:contain}.brand-meta{align-items:flex-start;flex-direction:column}#swagger-ui{padding:8px 12px 32px}.swagger-ui .info .title{font-size:23px} }
+    html,body { margin:0; min-height:100%; background:var(--bg); color:var(--white); font-family:Inter,Segoe UI,Arial,sans-serif; }
+    body { background-image:radial-gradient(ellipse at 80% 0%,rgba(0,153,255,.11),transparent 42%); }
+    .shell { max-width:1600px; margin:0 auto; padding:22px 28px 28px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:15px 19px; border:1px solid var(--line); border-radius:13px; background:linear-gradient(110deg,#07111D,#091827); box-shadow:0 10px 32px rgba(0,0,0,.25); }
+    .identity { display:flex; align-items:center; gap:14px; min-width:0; }
+    .mark { width:42px; height:42px; border:1px solid var(--line); border-radius:10px; display:grid; place-items:center; color:var(--cyan); font-size:19px; font-weight:800; background:#06101A; }
+    h1 { margin:0; font-size:17px; letter-spacing:2px; }
+    .sub { margin-top:5px; color:var(--muted); font-size:10px; letter-spacing:1.7px; }
+    .version { color:var(--cyan); font-size:11px; letter-spacing:1.5px; white-space:nowrap; }
+    .toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 12px; }
+    .hint { color:var(--muted); font-size:12px; }
+    .status { color:#9DB5C5; font-size:11px; }
+    .workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; min-height:610px; }
+    .pane { min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:12px; background:var(--panel); box-shadow:0 8px 28px rgba(0,0,0,.20); display:flex; flex-direction:column; }
+    .pane-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 15px; background:#0B1724; border-bottom:1px solid var(--line); }
+    .pane-title { color:var(--cyan); font-size:11px; font-weight:700; letter-spacing:1.8px; }
+    .pane-body { padding:14px; display:flex; flex:1; flex-direction:column; gap:10px; min-height:0; }
+    label { color:#B9CEDA; font-size:11px; letter-spacing:.7px; }
+    input,textarea { width:100%; border:1px solid rgba(96,230,255,.27); border-radius:7px; background:#02060B; color:#F4FBFF; outline:none; font:13px Consolas,Monaco,monospace; }
+    input { height:39px; padding:0 11px; }
+    textarea { flex:1; min-height:390px; resize:vertical; padding:15px; line-height:1.75; tab-size:2; caret-color:var(--cyan); }
+    input:focus,textarea:focus { border-color:var(--cyan); box-shadow:0 0 0 2px rgba(96,230,255,.09); }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; }
+    button { border:1px solid rgba(96,230,255,.28); border-radius:6px; padding:9px 13px; color:#DFF8FF; background:#102236; font-size:11px; font-weight:700; letter-spacing:.6px; cursor:pointer; }
+    button:hover { border-color:var(--cyan); background:#12314A; }
+    button.primary { color:#03101A; background:linear-gradient(100deg,#60E6FF,#079BFF); border:0; }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    .result { flex:1; min-height:440px; margin:0; padding:15px; overflow:auto; white-space:pre; color:#D9F4FF; background:#02060B; border:1px solid rgba(96,230,255,.13); border-radius:7px; font:12px/1.65 Consolas,Monaco,monospace; }
+    .empty { color:#71899A; }
+    .footer { padding-top:12px; color:#708A9B; font-size:10px; letter-spacing:.8px; }
+    .error { color:#FF9DAD; }
+    @media(max-width:850px) { .shell{padding:12px}.workspace{grid-template-columns:1fr}.pane{min-height:470px}textarea{min-height:270px}.result{min-height:300px}header{align-items:flex-start}.version{display:none} }
   </style>
 </head>
 <body>
-  <header class="brand-shell">
-    <div class="brand-card">
-      <img src="https://raw.githubusercontent.com/nrdataanalysis-1908/GEO_TRADE/feature/geotrade-live-api/docs/assets/geotrade-hero.svg" alt="GEO_TRADE NR TECH — financial data engineering with global market globe">
-      <div class="brand-meta">
-        <strong>NR TECH&nbsp; / &nbsp;MARKET INTELLIGENCE</strong>
-        <span><i class="live-dot"></i>API REFERENCE&nbsp; · &nbsp;INTERACTIVE CONSOLE</span>
+  <main class="shell">
+    <header>
+      <div class="identity">
+        <div class="mark">G</div>
+        <div><h1>GEO_TRADE <span style="color:#60E6FF">/</span> QUERY CONSOLE</h1><div class="sub">NR TECH · MARKET INTELLIGENCE · LIVE MT5 DATA</div></div>
       </div>
+      <div class="version">API v0.1.0&nbsp; · &nbsp;LOCAL SESSION</div>
+    </header>
+    <div class="toolbar">
+      <div class="hint">Write a query, execute it, and inspect or export the response.</div>
+      <div class="status" id="status">READY</div>
     </div>
-  </header>
-  <main id="swagger-ui"></main>
-  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+    <section class="workspace">
+      <article class="pane">
+        <div class="pane-head"><span class="pane-title">QUERY EDITOR</span><span class="status">REQUEST</span></div>
+        <div class="pane-body">
+          <label for="apiKey">API KEY · X-API-KEY</label>
+          <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your local API key">
+          <label for="query">QUERY · GRAPHQL-STYLE SYNTAX</label>
+          <textarea id="query" spellcheck="false" autocapitalize="off">query {
+  status
+  account
+  symbols(limit: 100)
+  tick(symbol: "EURUSD")
+}</textarea>
+          <div class="actions">
+            <button class="primary" id="execute">▶ EXECUTE</button>
+            <button id="sample">LOAD SAMPLE</button>
+            <button id="clear">CLEAR</button>
+          </div>
+          <div class="footer">SUPPORTED FIELDS: status · account · symbols(limit, search) · tick(symbol)</div>
+        </div>
+      </article>
+      <article class="pane">
+        <div class="pane-head"><span class="pane-title">RESPONSE</span><span class="status" id="responseMeta">JSON</span></div>
+        <div class="pane-body">
+          <pre class="result empty" id="result">Your query response will appear here.</pre>
+          <div class="actions">
+            <button id="exportJson" disabled>EXPORT JSON</button>
+            <button id="exportCsv" disabled>EXPORT CSV</button>
+            <button id="copy" disabled>COPY RESULT</button>
+          </div>
+          <div class="footer">READ-ONLY DATA · SOURCE: CONNECTED METATRADER 5 BROKER</div>
+        </div>
+      </article>
+    </section>
+  </main>
   <script>
-    window.onload = function () {
-      window.ui = SwaggerUIBundle({
-        url: "/openapi.json",
-        dom_id: "#swagger-ui",
-        deepLinking: true,
-        displayRequestDuration: true,
-        filter: true,
-        persistAuthorization: true,
-        docExpansion: "list",
-        defaultModelsExpandDepth: -1,
-        displayOperationId: false,
-        tryItOutEnabled: true,
-        presets: [SwaggerUIBundle.presets.apis],
-        layout: "BaseLayout"
-      });
-    };
+    const sample = 'query {\n  status\n  account\n  symbols(limit: 100)\n  tick(symbol: "EURUSD")\n}';
+    const $ = id => document.getElementById(id);
+    let lastResult = null;
+    function setStatus(message, error=false) { $('status').textContent=message; $('status').className=error?'status error':'status'; }
+    function parseQuery(source) {
+      const body = source.replace(/^\s*query\s*\{?/i,'').replace(/\}\s*$/,'');
+      const lines = body.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+      if (!lines.length) throw new Error('Enter at least one query field.');
+      const requests = [];
+      for (const line of lines) {
+        if (line === 'status') requests.push(['status','/api/v1/mt5/status']);
+        else if (line === 'account') requests.push(['account','/api/v1/mt5/account']);
+        else if (/^symbols\s*(\(.*\))?$/.test(line)) {
+          const limit = (line.match(/limit\s*:\s*(\d+)/)||[])[1] || '500';
+          const search = (line.match(/search\s*:\s*"([^"]+)"/)||[])[1];
+          const params = new URLSearchParams({limit});
+          if (search) params.set('search',search);
+          requests.push(['symbols','/api/v1/mt5/symbols?'+params.toString()]);
+        } else {
+          const match = line.match(/^tick\s*\(\s*symbol\s*:\s*"([A-Za-z0-9._-]+)"\s*\)$/);
+          if (match) requests.push(['tick_'+match[1],'/api/v1/mt5/tick/'+encodeURIComponent(match[1])]);
+          else throw new Error('Unsupported query field: '+line);
+        }
+      }
+      return requests;
+    }
+    async function execute() {
+      const key=$('apiKey').value.trim();
+      if (!key) { setStatus('API KEY REQUIRED',true); $('result').textContent='Enter your API key in the field above.'; $('result').classList.add('error'); return; }
+      let requests;
+      try { requests=parseQuery($('query').value); } catch(e) { setStatus('QUERY ERROR',true); $('result').textContent=e.message; $('result').classList.add('error'); return; }
+      $('execute').disabled=true; setStatus('EXECUTING…'); $('result').classList.remove('empty','error'); $('result').textContent='Executing request…';
+      const output={};
+      try {
+        for (const [name,path] of requests) {
+          const response=await fetch(path,{headers:{'X-API-Key':key}});
+          const data=await response.json().catch(()=>({detail:'The server returned a non-JSON response.'}));
+          if (!response.ok) throw new Error(name+' · HTTP '+response.status+' · '+(data.detail||response.statusText));
+          output[name]=data;
+        }
+        lastResult=output; $('result').textContent=JSON.stringify(output,null,2);
+        $('responseMeta').textContent=Object.keys(output).length+' RESULT(S) · JSON';
+        ['exportJson','exportCsv','copy'].forEach(id=>$(id).disabled=false);
+        setStatus('SUCCESS · '+Object.keys(output).length+' OPERATION(S)');
+      } catch(e) {
+        lastResult=null; $('result').textContent=e.message; $('result').classList.add('error');
+        ['exportJson','exportCsv','copy'].forEach(id=>$(id).disabled=true);
+        $('responseMeta').textContent='REQUEST FAILED'; setStatus('REQUEST FAILED',true);
+      } finally { $('execute').disabled=false; }
+    }
+    function download(name,content,type) {
+      const blob=new Blob([content],{type}); const url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url);
+    }
+    function flatten(value,prefix='',out={}) {
+      if (Array.isArray(value)) value.forEach((v,i)=>flatten(v,prefix?prefix+'.'+i:String(i),out));
+      else if (value && typeof value==='object') Object.entries(value).forEach(([k,v])=>flatten(v,prefix?prefix+'.'+k:k,out));
+      else out[prefix]=value==null?'':value;
+      return out;
+    }
+    function csvCell(value) { const s=String(value??''); return '"'+s.replace(/"/g,'""')+'"'; }
+    $('execute').addEventListener('click',execute);
+    $('sample').addEventListener('click',()=>{$('query').value=sample;setStatus('SAMPLE LOADED');});
+    $('clear').addEventListener('click',()=>{$('query').value='';$('result').textContent='Your query response will appear here.';$('result').classList.add('empty');lastResult=null;['exportJson','exportCsv','copy'].forEach(id=>$(id).disabled=true);$('responseMeta').textContent='JSON';setStatus('READY');});
+    $('exportJson').addEventListener('click',()=>{if(lastResult)download('geotrade-response.json',JSON.stringify(lastResult,null,2),'application/json');});
+    $('exportCsv').addEventListener('click',()=>{
+      if(!lastResult)return;
+      const rows=[];
+      for(const [operation,data] of Object.entries(lastResult)) {
+        const records=Array.isArray(data)?data:(data.instruments||null);
+        if(records) records.forEach((item,index)=>rows.push({operation,index,...flatten(item)}));
+        else rows.push({operation,...flatten(data)});
+      }
+      const columns=[...new Set(rows.flatMap(r=>Object.keys(r)))];
+      const csv=[columns.map(csvCell).join(','),...rows.map(row=>columns.map(c=>csvCell(row[c])).join(','))].join('\r\n');
+      download('geotrade-response.csv','\uFEFF'+csv,'text/csv;charset=utf-8;');
+    });
+    $('copy').addEventListener('click',()=>{if(lastResult)navigator.clipboard.writeText(JSON.stringify(lastResult,null,2)).then(()=>setStatus('RESULT COPIED')).catch(()=>setStatus('COPY UNAVAILABLE',true));});
+    $('query').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')execute();});
   </script>
 </body>
 </html>"""
