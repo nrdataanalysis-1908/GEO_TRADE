@@ -17,7 +17,7 @@ import pandas as pd
 from colorama import Fore, init
 
 init(autoreset=True)
-BLUE, CYAN, YELLOW, RED = Fore.LIGHTBLUE_EX, Fore.LIGHTCYAN_EX, Fore.LIGHTYELLOW_EX, Fore.LIGHTRED_EX
+BLUE, CYAN, YELLOW, RED = Fore.LIGHTBLUE_EX, Fore.LIGHTCYAN_EX, Fore.LIGHTCYAN_EX, Fore.LIGHTRED_EX
 TIMEFRAME = getattr(mt5, "TIMEFRAME_H1", None)
 TIMEFRAME_NAME = "H1"
 WARMUP_HOURS = 60
@@ -248,7 +248,7 @@ def main():
         account = mt5.account_info()
         if account is None:
             raise RuntimeError(f"No authenticated MT5 account: {mt5.last_error()}")
-        print(CYAN + f"Connected | account={account.login} | server={account.server}")
+        print(CYAN + "MetaTrader 5 connection established.")
         if args.symbols:
             symbols = args.symbols
         else:
@@ -265,7 +265,7 @@ def main():
                     print(RED + f"✗ [{i}/{len(symbols)}] {symbol}: {error}")
                 elif frame is None:
                     stats["without_data"] += 1
-                    print(YELLOW + f"— [{i}/{len(symbols)}] {symbol}: no data")
+                    continue  # Suppress instruments without history from the terminal output.
                 else:
                     frames.append(frame)
                     stats["with_data"] += 1
