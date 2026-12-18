@@ -440,7 +440,7 @@ def abrir_db_browser(db_path):
             [executavel, str(db_path)],
             creationflags=creationflags
         )
-        print(VERDE + "✓ DB Browser aberto.")
+        print(VERDE + "✓ DB Browser opened.")
     except Exception as erro:
         print(AMARELO + f"⚠ Unable to open DB Browser: {erro}")
 
@@ -529,10 +529,10 @@ def main():
     print(CIANO + "  Developed by Nadison Roberto | NR TECH | © 2026")
     print()
     print(AZUL + "▸ CONFIGURATION")
-    print(CIANO + f"  Local date          : {data_alvo:%d/%m/%Y}")
-    print(CIANO + f"  UTC start          : {inicio_utc.isoformat()}")
+    print(CIANO + f"  Local date           : {data_alvo:%Y-%m-%d}")
+    print(CIANO + f"  UTC start            : {inicio_utc.isoformat()}")
     print(CIANO + f"  UTC end (exclusive) : {fim_utc.isoformat()}")
-    print(CIANO + f"  Timeframe           : {TIMEFRAME_NOME}")
+    print(CIANO + f"  Timeframe            : {TIMEFRAME_NOME}")
     print(CIANO + f"  Database               : {db_path}")
     print()
 
@@ -610,6 +610,7 @@ def main():
                 if not mt5.symbol_select(symbol, True):
                     erros += 1
                     print(AMARELO + f"   ⚠ Unable to select instrument: {mt5.last_error()}")
+                    report_progress(indice)
                     continue
 
                 gravar_metadados_ativo(cursor, info)
