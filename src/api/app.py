@@ -81,20 +81,32 @@ def branded_docs() -> HTMLResponse:
     .pane-title { color:var(--cyan); font-size:11px; font-weight:700; letter-spacing:1.8px; }
     .pane-body { padding:14px; display:flex; flex:1; flex-direction:column; gap:10px; min-height:0; }
     label { color:#B9CEDA; font-size:11px; letter-spacing:.7px; }
-    input,textarea { width:100%; border:1px solid rgba(96,230,255,.27); border-radius:7px; background:#02060B; color:#F4FBFF; outline:none; font:13px Consolas,Monaco,monospace; }
-    input { height:39px; padding:0 11px; }
-    textarea { flex:1; min-height:390px; resize:vertical; padding:15px; line-height:1.75; tab-size:2; caret-color:var(--cyan); }
-    input:focus,textarea:focus { border-color:var(--cyan); box-shadow:0 0 0 2px rgba(96,230,255,.09); }
+    .editor { position:relative; flex:1; min-height:390px; overflow:hidden; border:1px solid rgba(96,230,255,.27); border-radius:7px; background:#02060B; }
+    .editor:focus-within { border-color:var(--cyan); box-shadow:0 0 0 2px rgba(96,230,255,.09); }
+    #highlight,#query { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:15px; overflow:auto; white-space:pre; tab-size:2; font:13px/1.75 Consolas,Monaco,monospace; }
+    #highlight { pointer-events:none; color:#F4FBFF; }
+    #query { resize:none; border:0; border-radius:0; background:transparent; color:transparent; -webkit-text-fill-color:transparent; caret-color:#FFFFFF; outline:none; }
+    #query::selection { background:rgba(96,230,255,.25); }
+    .tok-key { color:#60E6FF; font-weight:700; }.tok-fn { color:#70E6A0; }.tok-string { color:#D6A8FF; }.tok-number { color:#FFCA7A; }
+    input { width:100%; height:39px; padding:0 11px; border:1px solid rgba(96,230,255,.27); border-radius:7px; background:#02060B; color:#F4FBFF; outline:none; font:13px Consolas,Monaco,monospace; }
     .actions { display:flex; flex-wrap:wrap; gap:8px; }
     button { border:1px solid rgba(96,230,255,.28); border-radius:6px; padding:9px 13px; color:#DFF8FF; background:#102236; font-size:11px; font-weight:700; letter-spacing:.6px; cursor:pointer; }
     button:hover { border-color:var(--cyan); background:#12314A; }
     button.primary { color:#03101A; background:linear-gradient(100deg,#60E6FF,#079BFF); border:0; }
     button:disabled { opacity:.45; cursor:not-allowed; }
-    .result { flex:1; min-height:440px; margin:0; padding:15px; overflow:auto; white-space:pre; color:#D9F4FF; background:#02060B; border:1px solid rgba(96,230,255,.13); border-radius:7px; font:12px/1.65 Consolas,Monaco,monospace; }
+    .result { flex:1; min-height:230px; max-height:45vh; margin:0; padding:15px; overflow:auto; white-space:pre; color:#D9F4FF; background:#02060B; border:1px solid rgba(96,230,255,.13); border-radius:7px; font:12px/1.65 Consolas,Monaco,monospace; }
+    .viz { display:none; border:1px solid rgba(96,230,255,.13); border-radius:7px; background:#02060B; overflow:hidden; }
+    .viz-tabs { display:flex; gap:7px; padding:8px; border-bottom:1px solid var(--line); }
+    .viz-tabs button.active { border-color:var(--cyan); color:var(--cyan); }
+    #candleChart { display:block; width:100%; height:270px; }
+    .table-wrap { display:none; max-height:320px; overflow:auto; }
+    .candle-table { width:100%; border-collapse:collapse; font:11px Consolas,Monaco,monospace; white-space:nowrap; }
+    .candle-table th,.candle-table td { padding:8px 10px; border-bottom:1px solid rgba(96,230,255,.10); text-align:right; }
+    .candle-table th { position:sticky; top:0; background:#0B1724; color:var(--cyan); }
     .empty { color:#71899A; }
     .footer { padding-top:12px; color:#708A9B; font-size:10px; letter-spacing:.8px; }
     .error { color:#FF9DAD; }
-    @media(max-width:850px) { .shell{padding:12px}.workspace{grid-template-columns:1fr}.pane{min-height:470px}textarea{min-height:270px}.result{min-height:300px}header{align-items:flex-start}.version{display:none} }
+    @media(max-width:850px) { .shell{padding:12px}.workspace{grid-template-columns:1fr}.pane{min-height:470px}.editor{min-height:270px}.result{min-height:300px}header{align-items:flex-start}.version{display:none} }
   </style>
 </head>
 <body>
@@ -115,12 +127,13 @@ def branded_docs() -> HTMLResponse:
         <div class="pane-head"><span class="pane-title">QUERY EDITOR</span><span class="status">REQUEST</span></div>
         <div class="pane-body">
           <label for="query">QUERY · GRAPHQL-STYLE SYNTAX</label>
-          <textarea id="query" spellcheck="false" autocapitalize="off">query {
+          <div class="editor"><pre id="highlight" aria-hidden="true"></pre><textarea id="query" spellcheck="false" autocapitalize="off" autocomplete="off">query {
   status
   account
   symbols(limit: 100)
   tick(symbol: "EURUSD")
-}</textarea>
+  candles(symbol: "EURUSD", timeframe: "H1", limit: 300)
+}</textarea></div>
           <div class="actions">
             <button class="primary" id="execute">▶ EXECUTE</button>
             <button id="sample">LOAD SAMPLE</button>
@@ -133,6 +146,7 @@ def branded_docs() -> HTMLResponse:
         <div class="pane-head"><span class="pane-title">RESPONSE</span><span class="status" id="responseMeta">JSON</span></div>
         <div class="pane-body">
           <pre class="result empty" id="result">Your query response will appear here.</pre>
+          <section class="viz" id="viz"><div class="viz-tabs"><button id="chartTab" class="active">CANDLE CHART</button><button id="tableTab">OHLCV TABLE</button></div><canvas id="candleChart" width="1000" height="320"></canvas><div class="table-wrap" id="tableWrap"></div></section>
           <div class="actions">
             <button id="exportJson" disabled>EXPORT JSON</button>
             <button id="exportCsv" disabled>EXPORT CSV</button>
@@ -144,31 +158,51 @@ def branded_docs() -> HTMLResponse:
     </section>
   </main>
   <script>
-    const sample = 'query {\n  status\n  account\n  symbols(limit: 100)\n  tick(symbol: "EURUSD")\n}';
+    const sample = 'query {\n  status\n  account\n  symbols(limit: 100)\n  tick(symbol: "EURUSD")\n  candles(symbol: "EURUSD", timeframe: "H1", limit: 300)\n}';
     const $ = id => document.getElementById(id);
     let lastResult = null;
     function setStatus(message, error=false) { $('status').textContent=message; $('status').className=error?'status error':'status'; }
     function parseQuery(source) {
-      const body = source.replace(/^\s*query\s*\{?/i,'').replace(/\}\s*$/,'');
-      const lines = body.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-      if (!lines.length) throw new Error('Enter at least one query field.');
-      const requests = [];
-      for (const line of lines) {
-        if (line === 'status') requests.push(['status','/api/v1/mt5/status']);
-        else if (line === 'account') requests.push(['account','/api/v1/mt5/account']);
-        else if (/^symbols\s*(\(.*\))?$/.test(line)) {
-          const limit = (line.match(/limit\s*:\s*(\d+)/)||[])[1] || '500';
-          const search = (line.match(/search\s*:\s*"([^"]+)"/)||[])[1];
-          const params = new URLSearchParams({limit});
-          if (search) params.set('search',search);
-          requests.push(['symbols','/api/v1/mt5/symbols?'+params.toString()]);
-        } else {
-          const match = line.match(/^tick\s*\(\s*symbol\s*:\s*"([A-Za-z0-9._-]+)"\s*\)$/);
-          if (match) requests.push(['tick_'+match[1],'/api/v1/mt5/tick/'+encodeURIComponent(match[1])]);
-          else throw new Error('Unsupported query field: '+line);
-        }
+      const body=source.replace(/^\\s*query\\s*\\{/i,'').replace(/\\}\\s*$/,'');
+      const requests=[], pattern=/([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\(([^()]*)\\))?/g;
+      let match;
+      while((match=pattern.exec(body))!==null) {
+        const field=match[1], args=match[2]||'';
+        const get=key=>{const m=args.match(new RegExp('(?:^|,)\\\\s*'+key+'\\\\s*:\\\\s*(?:"([^"]*)"|([0-9]+))','i'));return m?(m[1]??m[2]):null;};
+        if(field==='status'||field==='account') requests.push([field,'/api/v1/mt5/'+field]);
+        else if(field==='symbols') {const q=new URLSearchParams({limit:get('limit')||'500'});if(get('search'))q.set('search',get('search'));requests.push(['symbols','/api/v1/mt5/symbols?'+q]);}
+        else if(field==='tick') {const sym=get('symbol');if(!sym)throw Error('tick requires symbol');requests.push(['tick_'+sym,'/api/v1/mt5/tick/'+encodeURIComponent(sym)]);}
+        else if(field==='candles') {const sym=get('symbol');if(!sym)throw Error('candles requires symbol');const q=new URLSearchParams({timeframe:get('timeframe')||'H1',limit:get('limit')||'300'});requests.push(['candles_'+sym+'_'+q.get('timeframe'),'/api/v1/mt5/candles/'+encodeURIComponent(sym)+'?'+q]);}
+        else throw Error('Unsupported query field: '+field);
       }
+      if(!requests.length)throw Error('Enter at least one supported field.');
       return requests;
+    }
+    function escapeHtml(v){return v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+    function highlightQuery(){
+      let h=escapeHtml($('query').value);
+      h=h.replace(/("(?:[^"\\\\]|\\\\.)*")/g,'<span class="tok-string">$1</span>');
+      h=h.replace(/\\b(query|status|account|symbols|tick|candles)\\b/g,'<span class="tok-key">$1</span>');
+      h=h.replace(/\\b(limit|search|symbol|timeframe)\\b(?=\\s*:)/g,'<span class="tok-fn">$1</span>');
+      h=h.replace(/\\b\\d+\\b/g,'<span class="tok-number">$&</span>');
+      $('highlight').innerHTML=h+'\\n';$('highlight').scrollTop=$('query').scrollTop;$('highlight').scrollLeft=$('query').scrollLeft;
+    }
+    function drawCandles(rows){
+      const c=$('candleChart'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);if(!rows.length)return;
+      const lo=Math.min(...rows.map(r=>r.low)),hi=Math.max(...rows.map(r=>r.high)),range=hi-lo||1,top=18,bottom=25,left=65,right=12,ph=h-top-bottom,pw=w-left-right,py=v=>top+(hi-v)/range*ph;
+      x.font='12px Consolas';x.fillStyle='#91A9B9';x.strokeStyle='rgba(96,230,255,.15)';
+      for(let i=0;i<=4;i++){const y=top+i*ph/4;x.beginPath();x.moveTo(left,y);x.lineTo(w-right,y);x.stroke();x.fillText((hi-i*range/4).toFixed(5),4,y+4);}
+      const step=pw/rows.length,bw=Math.max(2,Math.min(12,step*.65));
+      rows.forEach((r,i)=>{const xx=left+i*step+step/2,up=r.close>=r.open,col=up?'#62E6A0':'#FF718B';x.strokeStyle=col;x.fillStyle=col;x.beginPath();x.moveTo(xx,py(r.high));x.lineTo(xx,py(r.low));x.stroke();const yy=Math.min(py(r.open),py(r.close));x.fillRect(xx-bw/2,yy,bw,Math.max(1,Math.abs(py(r.open)-py(r.close))));});
+    }
+    function renderCandles(data){
+      const item=Object.entries(data).find(([k,v])=>k.startsWith('candles_')&&v&&Array.isArray(v.candles));
+      if(!item){$('viz').style.display='none';return;}
+      const rows=item[1].candles,cols=['time','open','high','low','close','tick_volume','spread','real_volume'];$('viz').style.display='block';
+      $('tableWrap').innerHTML='<table class="candle-table"><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+String(r[c]??'')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+      $('candleChart').style.display='block';$('tableWrap').style.display='none';drawCandles(rows);
+      $('chartTab').onclick=()=>{$('candleChart').style.display='block';$('tableWrap').style.display='none';$('chartTab').classList.add('active');$('tableTab').classList.remove('active');};
+      $('tableTab').onclick=()=>{$('candleChart').style.display='none';$('tableWrap').style.display='block';$('tableTab').classList.add('active');$('chartTab').classList.remove('active');};
     }
     async function execute() {
       let requests;
@@ -182,7 +216,7 @@ def branded_docs() -> HTMLResponse:
           if (!response.ok) throw new Error(name+' · HTTP '+response.status+' · '+(data.detail||response.statusText));
           output[name]=data;
         }
-        lastResult=output; $('result').textContent=JSON.stringify(output,null,2);
+        lastResult=output; $('result').textContent=JSON.stringify(output,null,2); renderCandles(output);
         $('responseMeta').textContent=Object.keys(output).length+' RESULT(S) · JSON';
         ['exportJson','exportCsv','copy'].forEach(id=>$(id).disabled=false);
         setStatus('SUCCESS · '+Object.keys(output).length+' OPERATION(S)');
@@ -203,15 +237,15 @@ def branded_docs() -> HTMLResponse:
       return out;
     }
     function csvCell(value) { const s=String(value??''); return '"'+s.replace(/"/g,'""')+'"'; }
-    $('execute').addEventListener('click',execute);
+    $('query').addEventListener('input',highlightQuery);$('query').addEventListener('scroll',()=>{$('highlight').scrollTop=$('query').scrollTop;$('highlight').scrollLeft=$('query').scrollLeft;});highlightQuery();$('execute').addEventListener('click',execute);
     $('sample').addEventListener('click',()=>{$('query').value=sample;setStatus('SAMPLE LOADED');});
-    $('clear').addEventListener('click',()=>{$('query').value='';$('result').textContent='Your query response will appear here.';$('result').classList.add('empty');lastResult=null;['exportJson','exportCsv','copy'].forEach(id=>$(id).disabled=true);$('responseMeta').textContent='JSON';setStatus('READY');});
+    $('clear').addEventListener('click',()=>{$('query').value='';highlightQuery();$('viz').style.display='none';$('result').textContent='Your query response will appear here.';$('result').classList.add('empty');lastResult=null;['exportJson','exportCsv','copy'].forEach(id=>$(id).disabled=true);$('responseMeta').textContent='JSON';setStatus('READY');});
     $('exportJson').addEventListener('click',()=>{if(lastResult)download('geotrade-response.json',JSON.stringify(lastResult,null,2),'application/json');});
     $('exportCsv').addEventListener('click',()=>{
       if(!lastResult)return;
       const rows=[];
       for(const [operation,data] of Object.entries(lastResult)) {
-        const records=Array.isArray(data)?data:(data.instruments||null);
+        const records=Array.isArray(data)?data:(data.instruments||data.candles||null);
         if(records) records.forEach((item,index)=>rows.push({operation,index,...flatten(item)}));
         else rows.push({operation,...flatten(data)});
       }
@@ -329,6 +363,25 @@ def mt5_symbols(
                 "instruments": rows[:limit],
                 "observed_at_utc": datetime.now(timezone.utc).isoformat(),
             }
+        finally:
+            mt5.shutdown()
+
+
+_TIMEFRAMES = {"M1":"TIMEFRAME_M1","M5":"TIMEFRAME_M5","M15":"TIMEFRAME_M15","M30":"TIMEFRAME_M30","H1":"TIMEFRAME_H1","H4":"TIMEFRAME_H4","D1":"TIMEFRAME_D1","W1":"TIMEFRAME_W1","MN1":"TIMEFRAME_MN1"}
+
+@app.get("/api/v1/mt5/candles/{symbol}")
+def mt5_candles(symbol: str, timeframe: str = Query(default="H1", pattern="^(M1|M5|M15|M30|H1|H4|D1|W1|MN1)$"), limit: int = Query(default=300, ge=1, le=5000)) -> dict[str, Any]:
+    """Return broker-provided OHLCV bars for one symbol and timeframe."""
+    with _MT5_LOCK:
+        mt5 = _open_mt5()
+        try:
+            if not mt5.symbol_select(symbol, True):
+                raise HTTPException(status_code=404, detail=f"Instrument '{symbol}' is unavailable: {mt5.last_error()}")
+            rates = mt5.copy_rates_from_pos(symbol, getattr(mt5, _TIMEFRAMES[timeframe]), 0, limit)
+            if rates is None:
+                raise HTTPException(status_code=503, detail=f"Unable to retrieve candles for '{symbol}': {mt5.last_error()}")
+            candles = [{"time":_serialize_time(r["time"]),"open":float(r["open"]),"high":float(r["high"]),"low":float(r["low"]),"close":float(r["close"]),"tick_volume":int(r["tick_volume"]),"spread":int(r["spread"]),"real_volume":int(r["real_volume"])} for r in rates]
+            return {"symbol":symbol,"timeframe":timeframe,"count":len(candles),"candles":candles,"source":"connected_mt5_broker","observed_at_utc":datetime.now(timezone.utc).isoformat()}
         finally:
             mt5.shutdown()
 
