@@ -16,6 +16,8 @@ import numpy as np
 import pandas as pd
 from colorama import Fore, init
 
+from src.terminal_ui import completed, instrument, progress, section
+
 init(autoreset=True)
 BLUE, CYAN, YELLOW, RED = Fore.LIGHTBLUE_EX, Fore.LIGHTCYAN_EX, Fore.LIGHTCYAN_EX, Fore.LIGHTRED_EX
 TIMEFRAME = getattr(mt5, "TIMEFRAME_H1", None)
@@ -226,7 +228,7 @@ def _write_csv_atomically(frame, destination, columns):
 
 def main():
     args = parse_args()
-    print(CYAN + "GEO_TRADE | Developed by Nadison Roberto | NR TECH | © 2026")
+    section("GEO_TRADE | H1 HISTORICAL INGESTION", "MARKET INTELLIGENCE  •  NR TECH  •  DEVELOPED BY NADISON ROBERTO")
     if mt5 is None:
         print(RED + "MetaTrader5 package is required for live H1 ingestion.")
         return 2
@@ -248,7 +250,7 @@ def main():
         account = mt5.account_info()
         if account is None:
             raise RuntimeError(f"No authenticated MT5 account: {mt5.last_error()}")
-        print(CYAN + "MetaTrader 5 connection established.")
+        print(Fore.LIGHTGREEN_EX + "  ✓ MetaTrader 5 connection established.")
         if args.symbols:
             symbols = args.symbols
         else:
@@ -258,8 +260,9 @@ def main():
             symbols = [item.name for item in found]
         total_candles = 0
         progress_interval = max(1, len(symbols) // 50)
-        print(BLUE + f"Universe loaded: {len(symbols):,} instruments | timeframe: H1 | date: {args.date}")
-        print(BLUE + "Scanning available history; instruments without data are omitted.")
+        section("EXTRACTION ENGINE", f"UNIVERSE {len(symbols):,} INSTRUMENTS  |  H1  |  {args.date}")
+        print(CYAN + "  Scanning available history. Instruments without data are suppressed.")
+        started_at = __import__("time").monotonic()
         for i, symbol in enumerate(symbols, 1):
             try:
                 frame, rejected, error = collect_symbol(symbol, start, end)
@@ -274,12 +277,12 @@ def main():
                     stats["with_data"] += 1
                     candle_count = len(frame)
                     total_candles += candle_count
-                    print(CYAN + f"✓ [{i:,}/{len(symbols):,}] {symbol:<14} | {candle_count:,} candles | accumulated: {total_candles:,}")
+                    instrument(i, len(symbols), symbol, "H1", args.date, candle_count, candle_count, total_candles)
             except Exception as exc:
                 stats["errors"] += 1
                 print(RED + f"✗ [{i:,}/{len(symbols):,}] {symbol}: {exc}")
             if i % progress_interval == 0 or i == len(symbols):
-                print(BLUE + f"PROGRESS {i:,}/{len(symbols):,} ({i / max(1, len(symbols)):.1%}) | data: {stats['with_data']:,} symbols | candles: {total_candles:,} | errors: {stats['errors']:,}")
+                progress(i, len(symbols), stats["with_data"], total_candles, total_candles, stats["errors"], started_at)
         if not frames:
             print(RED + "No data collected; CSV not created.")
             return 1
@@ -295,9 +298,14 @@ def main():
             "bollinger_middle", "bollinger_lower", "volatility_10", "volatility_pct",
             "hour", "day_of_week", "day_of_month", "month"]
         _write_csv_atomically(market, output, columns)
-        print(CYAN + f"Exported {len(market)} candles to {output}")
-        print(CYAN + f"Symbols with data={stats['with_data']} "
-                     f"| errors={stats['errors']} | rejected rows={stats['rejected']}")
+        completed("H1 EXECUTION SUMMARY", [
+            ("Instruments with data", f"{stats['with_data']:,}"),
+            ("Candles exported", f"{len(market):,}"),
+            ("Rejected rows", f"{stats['rejected']:,}"),
+            ("Instrument errors", f"{stats['errors']:,}"),
+            ("CSV output", output),
+        ], success=stats["errors"] == 0)
+        print(CYAN + f"  Export committed: {output}")
         return 1 if stats["errors"] else 0
     except Exception as exc:
         print(RED + f"FATAL: {exc}")
