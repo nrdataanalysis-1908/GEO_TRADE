@@ -1,7 +1,7 @@
 """Authenticated REST API for live MetaTrader 5 data.
 
 Run with:
-    GEO_TRADE_API_KEY="<strong-secret>" uvicorn src.api.app:app --host 127.0.0.1 --port 8000
+    python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000
 """
 from __future__ import annotations
 
