@@ -258,8 +258,7 @@ def main():
         return 2
     args.output_dir.mkdir(parents=True, exist_ok=True)
     output = args.output_dir / (
-        f"GEO_TRADE_MARKET_H1_DAY_{args.date.replace('-', '')}_"
-        f"{args.date.replace('-', '')}.csv")
+        f"GEO_TRADE_MARKET_H1_DAY_{args.date.replace('-', '')}.csv")
     connected = False
     frames, stats = [], {"with_data": 0, "without_data": 0, "errors": 0, "rejected": 0}
     try:
