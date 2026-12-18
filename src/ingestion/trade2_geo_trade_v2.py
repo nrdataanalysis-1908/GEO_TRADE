@@ -480,12 +480,12 @@ def mostrar_validacao(conn, data_alvo):
     print(AZUL + " SQLITE VALIDATION ")
     print(AZUL + "═" * 80)
     print(CIANO + f"  Requested date       : {data_alvo:%d/%m/%Y}")
-    print(CIANO + f"  Instruments with candles    : {ativos}")
-    print(CIANO + f"  Total candles    : {total:,}")
+    print(CIANO + f"  Instruments with candles : {ativos}")
+    print(CIANO + f"  Total candles           : {total:,}")
 
     if periodo and periodo[0]:
-        print(CIANO + f"  First record     : {periodo[0]}")
-        print(CIANO + f"  Last record       : {periodo[1]}")
+        print(CIANO + f"  First record            : {periodo[0]}")
+        print(CIANO + f"  Last record             : {periodo[1]}")
 
     print()
     print(AZUL + "▸ TOP 10 INSTRUMENTS BY CANDLE COUNT")
