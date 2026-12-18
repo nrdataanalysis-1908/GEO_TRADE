@@ -38,15 +38,15 @@ def _line(char: str = "─", width: int = 76) -> str:
 
 def _logo() -> None:
     globe = [
-        "             .-─────────-.",
-        "          .-'  ╱  │  ╲    '-.",
-        "        .'   ╱    │    ╲      '.",
-        "       /  ──┼─────┼─────┼──      \\",
-        "      |      ╲    │    ╱          |",
-        "      |   ────╲───●───╱────        |",
-        "       \\       ╲  │  ╱            /",
-        "        '.       ╲│╱            .'",
-        "          '-._______________.-'",
+        "                 .────────────.",
+        "             .─'  ╭────────╮  '─.",
+        "          .─'     │ ╭────╮ │     '─.",
+        "        .'        │ │ ◇  │ │        '.",
+        "       /      ────┤ │    │ ├────      \\",
+        "      |           │ ╰────╯ │           |",
+        "       \\          ╰────────╯          /",
+        "        '.                          .'",
+        "          '─.__________________.─'",
     ]
     print(C + "\n".join(globe))
     print()
@@ -112,7 +112,7 @@ def _run_workflow(label: str, module: str, selected_date: str, extra: tuple[str,
     except KeyboardInterrupt:
         return 130
     except Exception as exc:
-        print(R + f"\n  Falha em {label}: {exc}")
+        print(R + f"\n  {label} workflow failed: {exc}")
         return 1
     finally:
         sys.argv = original_argv
@@ -123,9 +123,9 @@ def _ingestion() -> None:
     default = _default_date()
     print(W + "  Single operational input: extraction date.")
     print(DIM + "  Press ENTER to use D-1 (the previous calendar day in Brasilia).")
-    print(Y + "  The instrument universe is retrieved directly from MetaTrader 5.")
+    print(Y + "  Instrument universe: all symbols available from the connected MT5 server.")
     print()
-    raw = input(C + f"  Data [YYYY-MM-DD] [{default.isoformat()}]: " + W).strip()
+    raw = input(C + f"  Date [YYYY-MM-DD] [{default.isoformat()}]: " + W).strip()
     if not raw:
         selected = default.isoformat()
     else:
@@ -141,9 +141,9 @@ def _ingestion() -> None:
     print(C + f"  SELECTED DATE: {selected}")
     print(W + "  H1: one-hour candles; calendar-day window in UTC.")
     print(W + "  M1: one-minute candles; calendar-day window in Brasilia time.")
-    print(Y + "  Both ingestion workflows will run sequentially.")
+    print(Y + "  H1 and M1 workflows will execute sequentially.")
     print(B + _line())
-    if input(Y + "\n  Start H1 + M1 ingestion? [S/n]: " + W).strip().lower() not in ("", "s", "sim"):
+    if input(Y + "\n  Start H1 + M1 ingestion? [Y/n]: " + W).strip().lower() not in ("", "y", "yes"):
         print(Y + "\n  Operation cancelled.")
         _pause()
         return
@@ -179,7 +179,7 @@ def _mt5_session(action: Callable) -> None:
     try:
         import MetaTrader5 as mt5
     except ImportError:
-        print(R + "  Biblioteca MetaTrader5 não instalada neste ambiente.")
+        print(R + "  MetaTrader5 package is not installed.")
         return
     connected = False
     try:
@@ -201,7 +201,7 @@ def _universe() -> None:
     def show(mt5) -> None:
         symbols = mt5.symbols_get()
         if symbols is None:
-            print(R + f"  symbols_get falhou: {mt5.last_error()}")
+            print(R + f"  symbols_get failed: {mt5.last_error()}")
             return
         visible = sum(bool(getattr(item, "visible", False)) for item in symbols)
         print(C + f"  Instruments returned by server: {len(symbols):,}")
@@ -222,7 +222,7 @@ def _diagnostics() -> None:
         if account is None:
             print(Y + f"  Account not authenticated: {mt5.last_error()}")
         else:
-            print(G + "  Conexão autenticada")
+            print(G + "  Authentication status: verified")
             print(C + "  Account authentication : verified")
         terminal = mt5.terminal_info()
         if terminal is not None:
@@ -237,11 +237,11 @@ def _execution_history() -> None:
     _header("EXECUTION HISTORY")
     entries = _history_read()
     if not entries:
-        print(Y + "  Nenhuma execução iniciada pelo menu foi registrada.")
+        print(Y + "  No menu-initiated executions recorded.")
     else:
         for item in reversed(entries[-12:]):
             print(C + f"  {item.get('started_at_utc', 'n/a')}")
-            print(W + f"  Data: {item.get('selected_date', 'n/a')} | Status: {item.get('overall_status', 'n/a')}")
+            print(W + f"  Date: {item.get('selected_date', 'n/a')} | Status: {item.get('overall_status', 'n/a')}")
             for workflow in item.get("workflows", []):
                 color = G if workflow.get("exit_code") == 0 else R
                 print(color + f"    {workflow.get('workflow')}: {workflow.get('status')} (code {workflow.get('exit_code')})")
@@ -310,7 +310,7 @@ def run_terminal() -> int:
             try:
                 action()
             except KeyboardInterrupt:
-                print(Y + "\n  Operação interrompida pelo usuário.")
+                print(Y + "\n  Operation interrupted by user.")
                 time.sleep(0.5)
         else:
             print(R + "\n  Invalid option.")
