@@ -226,7 +226,7 @@ def _write_csv_atomically(frame, destination, columns):
 
 def main():
     args = parse_args()
-    print(CYAN + "GEO_TRADE | Desenvolvido por Nadison Roberto | NR TECH | © 2026")
+    print(CYAN + "GEO_TRADE | Developed by Nadison Roberto | NR TECH | © 2026")
     if mt5 is None:
         print(RED + "MetaTrader5 package is required for live H1 ingestion.")
         return 2
@@ -256,23 +256,30 @@ def main():
             if found is None:
                 raise RuntimeError(f"symbols_get failed: {mt5.last_error()}")
             symbols = [item.name for item in found]
+        total_candles = 0
+        progress_interval = max(1, len(symbols) // 50)
+        print(BLUE + f"Universe loaded: {len(symbols):,} instruments | timeframe: H1 | date: {args.date}")
+        print(BLUE + "Scanning available history; instruments without data are omitted.")
         for i, symbol in enumerate(symbols, 1):
             try:
                 frame, rejected, error = collect_symbol(symbol, start, end)
                 stats["rejected"] += rejected
                 if error:
                     stats["errors"] += 1
-                    print(RED + f"✗ [{i}/{len(symbols)}] {symbol}: {error}")
+                    print(RED + f"✗ [{i:,}/{len(symbols):,}] {symbol}: {error}")
                 elif frame is None:
                     stats["without_data"] += 1
-                    continue  # Suppress instruments without history from the terminal output.
                 else:
                     frames.append(frame)
                     stats["with_data"] += 1
-                    print(CYAN + f"✓ [{i}/{len(symbols)}] {symbol}: {len(frame)} candles")
+                    candle_count = len(frame)
+                    total_candles += candle_count
+                    print(CYAN + f"✓ [{i:,}/{len(symbols):,}] {symbol:<14} | {candle_count:,} candles | accumulated: {total_candles:,}")
             except Exception as exc:
                 stats["errors"] += 1
-                print(RED + f"✗ {symbol}: {exc}")
+                print(RED + f"✗ [{i:,}/{len(symbols):,}] {symbol}: {exc}")
+            if i % progress_interval == 0 or i == len(symbols):
+                print(BLUE + f"PROGRESS {i:,}/{len(symbols):,} ({i / max(1, len(symbols)):.1%}) | data: {stats['with_data']:,} symbols | candles: {total_candles:,} | errors: {stats['errors']:,}")
         if not frames:
             print(RED + "No data collected; CSV not created.")
             return 1
@@ -289,7 +296,7 @@ def main():
             "hour", "day_of_week", "day_of_month", "month"]
         _write_csv_atomically(market, output, columns)
         print(CYAN + f"Exported {len(market)} candles to {output}")
-        print(CYAN + f"Symbols with data={stats['with_data']} | without={stats['without_data']} "
+        print(CYAN + f"Symbols with data={stats['with_data']} "
                      f"| errors={stats['errors']} | rejected rows={stats['rejected']}")
         return 1 if stats["errors"] else 0
     except Exception as exc:
