@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import os
 import tempfile
+import time
 import re
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -262,7 +263,7 @@ def main():
         progress_interval = max(1, len(symbols) // 50)
         section("EXTRACTION ENGINE", f"UNIVERSE {len(symbols):,} INSTRUMENTS  |  H1  |  {args.date}")
         print(CYAN + "  Scanning available history. Instruments without data are suppressed.")
-        started_at = __import__("time").monotonic()
+        started_at = time.monotonic()
         for i, symbol in enumerate(symbols, 1):
             try:
                 frame, rejected, error = collect_symbol(symbol, start, end)
