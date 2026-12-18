@@ -430,7 +430,7 @@ def abrir_db_browser(db_path):
     executavel = localizar_db_browser()
 
     if not executavel:
-        print(AMARELO + "⚠ DB Browser nao localizado. O SQLite foi salvo normalmente.")
+        print(AMARELO + "⚠ DB Browser not found. SQLite data was saved successfully.")
         return
 
     try:
@@ -442,7 +442,7 @@ def abrir_db_browser(db_path):
         )
         print(VERDE + "✓ DB Browser aberto.")
     except Exception as erro:
-        print(AMARELO + f"⚠ Unable to abrir o DB Browser: {erro}")
+        print(AMARELO + f"⚠ Unable to open DB Browser: {erro}")
 
 
 # ============================================================
@@ -508,7 +508,7 @@ def main():
     try:
         args.symbols = validar_simbolos(args.symbols)
     except ValueError as exc:
-        print(VERMELHO + f"✗ Lista de ativos invalida: {exc}")
+        print(VERMELHO + f"✗ Invalid instrument list: {exc}")
         return 2
     if mt5 is None:
         print(VERMELHO + "MetaTrader5 package is required for live M1 extraction.")
@@ -678,9 +678,9 @@ def main():
         print(AZUL + " EXECUTION SUMMARY ")
         print(AZUL + "═" * 80)
         print(CIANO + f"  Instruments processed : {processados}")
-        print(CIANO + f"  Instruments with data   : {com_dados}")
-        
-        print(VERMELHO + f"  Instrument errors    : {erros}")
+        print(CIANO + f"  Instruments with data : {com_dados}")
+        print(CIANO + f"  Candles retrieved     : {candles_encontrados_total:,}")
+        print(VERMELHO + f"  Instrument errors     : {erros}")
         print(CIANO + f"  New candles             : {novos_candles:,}")
         print(CIANO + f"  Candles in database   : {total_banco:,}")
         print(CIANO + f"  Instruments in database : {ativos_banco}")
