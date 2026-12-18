@@ -81,6 +81,10 @@ def branded_docs() -> HTMLResponse:
     .pane-title { color:var(--cyan); font-size:11px; font-weight:700; letter-spacing:1.8px; }
     .pane-body { padding:14px; display:flex; flex:1; flex-direction:column; gap:10px; min-height:0; }
     label { color:#B9CEDA; font-size:11px; letter-spacing:.7px; }
+    .query-controls { display:grid; grid-template-columns:minmax(100px,1fr) minmax(80px,.65fr) minmax(70px,.55fr) auto; align-items:end; gap:8px; }
+    .query-controls label { display:flex; flex-direction:column; gap:5px; color:#91A9B9; font-size:9px; letter-spacing:1px; }
+    .query-controls input,.query-controls select { min-width:0; width:100%; height:34px; padding:0 8px; border:1px solid rgba(96,230,255,.24); border-radius:6px; background:#02060B; color:#EAF8FF; font:11px Consolas,monospace; }
+    .query-controls button { height:34px; padding:0 10px; white-space:nowrap; }
     .editor { position:relative; flex:1; min-height:390px; overflow:hidden; border:1px solid rgba(96,230,255,.27); border-radius:7px; background:#02060B; }
     .editor:focus-within { border-color:var(--cyan); box-shadow:0 0 0 2px rgba(96,230,255,.09); }
     #highlight,#query { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:15px; overflow:auto; white-space:pre; tab-size:2; font:13px/1.75 Consolas,Monaco,monospace; }
@@ -127,6 +131,7 @@ def branded_docs() -> HTMLResponse:
         <div class="pane-head"><span class="pane-title">QUERY EDITOR</span><span class="status">REQUEST</span></div>
         <div class="pane-body">
           <label for="query">QUERY · GRAPHQL-STYLE SYNTAX</label>
+          <div class="query-controls"><label>SYMBOL<input id="candleSymbol" value="EURUSD" spellcheck="false"></label><label>TIMEFRAME<select id="candleTimeframe"><option>M1</option><option>M5</option><option>M15</option><option>M30</option><option selected>H1</option><option>H4</option><option>D1</option><option>W1</option><option>MN1</option></select></label><label>BARS<select id="candleLimit"><option>100</option><option selected>300</option><option>500</option><option>1000</option><option>2000</option><option>5000</option></select></label><button id="applyCandle">APPLY CANDLE QUERY</button></div>
           <div class="editor"><pre id="highlight" aria-hidden="true"></pre><textarea id="query" spellcheck="false" autocapitalize="off" autocomplete="off">query {
   status
   account
@@ -237,6 +242,16 @@ def branded_docs() -> HTMLResponse:
       return out;
     }
     function csvCell(value) { const s=String(value??''); return '"'+s.replace(/"/g,'""')+'"'; }
+    function applyCandleControls(){
+      const symbol=$('candleSymbol').value.trim(),timeframe=$('candleTimeframe').value,limit=$('candleLimit').value;
+      if(!/^[A-Za-z0-9._-]+$/.test(symbol)){setStatus('INVALID SYMBOL',true);return;}
+      const line='  candles(symbol: "'+symbol+'", timeframe: "'+timeframe+'", limit: '+limit+')';
+      let q=$('query').value;
+      if(/^[ \t]*candles\s*\([^)]*\)[ \t]*$/m.test(q)) q=q.replace(/^[ \t]*candles\s*\([^)]*\)[ \t]*$/m,line);
+      else q=q.replace(/\}\s*$/,line+'\n}');
+      $('query').value=q;highlightQuery();setStatus('CANDLE QUERY UPDATED');
+    }
+    $('applyCandle').addEventListener('click',applyCandleControls);
     $('query').addEventListener('input',highlightQuery);$('query').addEventListener('scroll',()=>{$('highlight').scrollTop=$('query').scrollTop;$('highlight').scrollLeft=$('query').scrollLeft;});highlightQuery();$('execute').addEventListener('click',execute);
     $('sample').addEventListener('click',()=>{$('query').value=sample;setStatus('SAMPLE LOADED');});
     $('clear').addEventListener('click',()=>{$('query').value='';highlightQuery();$('viz').style.display='none';$('result').textContent='Your query response will appear here.';$('result').classList.add('empty');lastResult=null;['exportJson','exportCsv','copy'].forEach(id=>$(id).disabled=true);$('responseMeta').textContent='JSON';setStatus('READY');});
