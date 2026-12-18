@@ -442,7 +442,7 @@ def abrir_db_browser(db_path):
         )
         print(VERDE + "✓ DB Browser aberto.")
     except Exception as erro:
-        print(AMARELO + f"⚠ Nao foi possivel abrir o DB Browser: {erro}")
+        print(AMARELO + f"⚠ Unable to abrir o DB Browser: {erro}")
 
 
 # ============================================================
@@ -524,16 +524,16 @@ def main():
 
     print()
     print(AZUL + "╔" + "═" * 78 + "╗")
-    print(AZUL + "║" + " GEO_TRADE | EXTRACAO HISTORICA M1 ".center(78) + "║")
+    print(AZUL + "║" + " GEO_TRADE | M1 HISTORICAL INGESTION ".center(78) + "║")
     print(AZUL + "╚" + "═" * 78 + "╝")
     print(CIANO + "  Developed by Nadison Roberto | NR TECH | © 2026")
     print()
-    print(AZUL + "▸ CONFIGURACAO")
-    print(CIANO + f"  Data local          : {data_alvo:%d/%m/%Y}")
+    print(AZUL + "▸ CONFIGURATION")
+    print(CIANO + f"  Local date          : {data_alvo:%d/%m/%Y}")
     print(CIANO + f"  UTC start          : {inicio_utc.isoformat()}")
     print(CIANO + f"  UTC end (exclusive) : {fim_utc.isoformat()}")
     print(CIANO + f"  Timeframe           : {TIMEFRAME_NOME}")
-    print(CIANO + f"  Banco               : {db_path}")
+    print(CIANO + f"  Database               : {db_path}")
     print()
 
     conn = None
@@ -553,7 +553,7 @@ def main():
             return 1
 
         mt5_inicializado = True
-        print(VERDE + "✓ MetaTrader 5 conectado")
+        print(VERDE + "✓ MetaTrader 5 connection established")
 
         versao = mt5.version()
         conta = mt5.account_info()
@@ -675,17 +675,17 @@ def main():
         duracao = time.time() - inicio_execucao
         print()
         print(AZUL + "═" * 80)
-        print(AZUL + " RESUMO DA EXECUCAO ")
+        print(AZUL + " EXECUTION SUMMARY ")
         print(AZUL + "═" * 80)
         print(CIANO + f"  Instruments processed : {processados}")
         print(CIANO + f"  Instruments with data   : {com_dados}")
-        print(AMARELO + f"      : {sem_dados}")
-        print(VERMELHO + f"  Ativos com erro    : {erros}")
-        print(CIANO + f"  New candles      : {novos_candles:,}")
+        
+        print(VERMELHO + f"  Instrument errors    : {erros}")
+        print(CIANO + f"  New candles             : {novos_candles:,}")
         print(CIANO + f"  Candles in database   : {total_banco:,}")
-        print(CIANO + f"  Ativos no banco    : {ativos_banco}")
-        print(CIANO + f"  Elapsed time        : {duracao:.1f} seconds")
-        print(CIANO + f"  SQLite file     : {db_path}")
+        print(CIANO + f"  Instruments in database : {ativos_banco}")
+        print(CIANO + f"  Elapsed time             : {duracao:.1f} seconds")
+        print(CIANO + f"  SQLite file              : {db_path}")
 
         if erros:
             print(AMARELO + "⚠ Execution completed with instrument errors.")
