@@ -163,12 +163,12 @@ def branded_docs() -> HTMLResponse:
     let lastResult = null;
     function setStatus(message, error=false) { $('status').textContent=message; $('status').className=error?'status error':'status'; }
     function parseQuery(source) {
-      const body=source.replace(/^\\s*query\\s*\\{/i,'').replace(/\\}\\s*$/,'');
-      const requests=[], pattern=/([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\(([^()]*)\\))?/g;
+      const body=source.replace(/^\s*query\s*\{/i,'').replace(/\}\s*$/,'');
+      const requests=[], pattern=/([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^()]*)\))?/g;
       let match;
       while((match=pattern.exec(body))!==null) {
         const field=match[1], args=match[2]||'';
-        const get=key=>{const m=args.match(new RegExp('(?:^|,)\\\\s*'+key+'\\\\s*:\\\\s*(?:"([^"]*)"|([0-9]+))','i'));return m?(m[1]??m[2]):null;};
+        const get=key=>{const m=args.match(new RegExp('(?:^|,)\\s*'+key+'\\s*:\\s*(?:"([^"]*)"|([0-9]+))','i'));return m?(m[1]??m[2]):null;};
         if(field==='status'||field==='account') requests.push([field,'/api/v1/mt5/'+field]);
         else if(field==='symbols') {const q=new URLSearchParams({limit:get('limit')||'500'});if(get('search'))q.set('search',get('search'));requests.push(['symbols','/api/v1/mt5/symbols?'+q]);}
         else if(field==='tick') {const sym=get('symbol');if(!sym)throw Error('tick requires symbol');requests.push(['tick_'+sym,'/api/v1/mt5/tick/'+encodeURIComponent(sym)]);}
@@ -181,11 +181,11 @@ def branded_docs() -> HTMLResponse:
     function escapeHtml(v){return v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
     function highlightQuery(){
       let h=escapeHtml($('query').value);
-      h=h.replace(/("(?:[^"\\\\]|\\\\.)*")/g,'<span class="tok-string">$1</span>');
-      h=h.replace(/\\b(query|status|account|symbols|tick|candles)\\b/g,'<span class="tok-key">$1</span>');
-      h=h.replace(/\\b(limit|search|symbol|timeframe)\\b(?=\\s*:)/g,'<span class="tok-fn">$1</span>');
-      h=h.replace(/\\b\\d+\\b/g,'<span class="tok-number">$&</span>');
-      $('highlight').innerHTML=h+'\\n';$('highlight').scrollTop=$('query').scrollTop;$('highlight').scrollLeft=$('query').scrollLeft;
+      h=h.replace(/("(?:[^"\\]|\\.)*")/g,'<span class="tok-string">$1</span>');
+      h=h.replace(/\b(query|status|account|symbols|tick|candles)\b/g,'<span class="tok-key">$1</span>');
+      h=h.replace(/\b(limit|search|symbol|timeframe)\b(?=\s*:)/g,'<span class="tok-fn">$1</span>');
+      h=h.replace(/\b\d+\b/g,'<span class="tok-number">$&</span>');
+      $('highlight').innerHTML=h+'\n';$('highlight').scrollTop=$('query').scrollTop;$('highlight').scrollLeft=$('query').scrollLeft;
     }
     function drawCandles(rows){
       const c=$('candleChart'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);if(!rows.length)return;
