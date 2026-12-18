@@ -34,7 +34,7 @@ from colorama import Fore, init
 
 
 # ============================================================
-# IDENTIDADE E CONFIGURACAO
+# IDENTIDADE E CONFIGURATION
 # ============================================================
 
 init(autoreset=True)
@@ -86,7 +86,7 @@ def parse_args():
     parser.add_argument(
         "--date",
         dest="data_alvo",
-        help="Data local a extrair no formato YYYY-MM-DD. Padrao: dia anterior."
+        help="Local date a extrair no formato YYYY-MM-DD. Padrao: dia anterior."
     )
     parser.add_argument(
         "--symbols",
@@ -477,18 +477,18 @@ def mostrar_validacao(conn, data_alvo):
 
     print()
     print(AZUL + "═" * 80)
-    print(AZUL + " VALIDACAO DO SQLITE ")
+    print(AZUL + " SQLITE VALIDATION ")
     print(AZUL + "═" * 80)
-    print(CIANO + f"  Data solicitada       : {data_alvo:%d/%m/%Y}")
-    print(CIANO + f"  Ativos com candles    : {ativos}")
-    print(CIANO + f"  Candles acumulados    : {total:,}")
+    print(CIANO + f"  Requested date       : {data_alvo:%d/%m/%Y}")
+    print(CIANO + f"  Instruments with candles    : {ativos}")
+    print(CIANO + f"  Total candles    : {total:,}")
 
     if periodo and periodo[0]:
-        print(CIANO + f"  Primeiro registro     : {periodo[0]}")
-        print(CIANO + f"  Ultimo registro       : {periodo[1]}")
+        print(CIANO + f"  First record     : {periodo[0]}")
+        print(CIANO + f"  Last record       : {periodo[1]}")
 
     print()
-    print(AZUL + "▸ TOP 10 ATIVOS POR QUANTIDADE DE CANDLES")
+    print(AZUL + "▸ TOP 10 INSTRUMENTS BY CANDLE COUNT")
     for linha in top:
         print(
             CIANO + f"{linha[0]:<18} | {linha[1]:>7,} candles"
@@ -517,7 +517,7 @@ def main():
     try:
         data_alvo, inicio_utc, fim_utc = obter_intervalo_utc(args.data_alvo)
     except ValueError:
-        print(VERMELHO + "✗ Data invalida. Utilize o formato YYYY-MM-DD.")
+        print(VERMELHO + "✗ Invalid date. Use YYYY-MM-DD.")
         return 2
 
     db_path = Path(args.db_path).expanduser().resolve()
@@ -526,12 +526,12 @@ def main():
     print(AZUL + "╔" + "═" * 78 + "╗")
     print(AZUL + "║" + " GEO_TRADE | EXTRACAO HISTORICA M1 ".center(78) + "║")
     print(AZUL + "╚" + "═" * 78 + "╝")
-    print(CIANO + "  Desenvolvido por Nadison Roberto | NR TECH | © 2026")
+    print(CIANO + "  Developed by Nadison Roberto | NR TECH | © 2026")
     print()
     print(AZUL + "▸ CONFIGURACAO")
     print(CIANO + f"  Data local          : {data_alvo:%d/%m/%Y}")
-    print(CIANO + f"  Inicio UTC          : {inicio_utc.isoformat()}")
-    print(CIANO + f"  Fim UTC (exclusivo) : {fim_utc.isoformat()}")
+    print(CIANO + f"  UTC start          : {inicio_utc.isoformat()}")
+    print(CIANO + f"  UTC end (exclusive) : {fim_utc.isoformat()}")
     print(CIANO + f"  Timeframe           : {TIMEFRAME_NOME}")
     print(CIANO + f"  Banco               : {db_path}")
     print()
@@ -547,9 +547,9 @@ def main():
     novos_candles = 0
 
     try:
-        print(AZUL + "▸ INICIALIZANDO META TRADER 5...")
+        print(AZUL + "▸ INITIALIZING METATRADER 5...")
         if not mt5.initialize(path=args.terminal_path, timeout=120000):
-            print(VERMELHO + f"✗ Falha no MT5: {mt5.last_error()}")
+            print(VERMELHO + f"✗ MT5 initialization failed: {mt5.last_error()}")
             return 1
 
         mt5_inicializado = True
@@ -559,12 +559,12 @@ def main():
         conta = mt5.account_info()
         if conta is None:
             raise RuntimeError(f"MT5 account is not authenticated: {mt5.last_error()}")
-        print(CIANO + f"  Versao MT5 : {versao}")
+        print(CIANO + f"  MT5 version : {versao}")
         print(CIANO + "  Account authentication : verified")
 
         conn = preparar_banco(db_path)
         cursor = conn.cursor()
-        print(VERDE + f"✓ SQLite preparado: {db_path}")
+        print(VERDE + f"✓ SQLite database ready: {db_path}")
 
         if args.symbols:
             ativos = []
@@ -572,21 +572,21 @@ def main():
                 info = mt5.symbol_info(nome)
                 if info is None:
                     erros += 1
-                    print(AMARELO + f"⚠ Ativo nao encontrado no MT5: {nome}")
+                    print(AMARELO + f"⚠ Instrument not found in MT5: {nome}")
                 else:
                     ativos.append(info)
         else:
             ativos = mt5.symbols_get()
             if ativos is None:
                 raise RuntimeError(
-                    f"Falha ao consultar ativos do MT5: {mt5.last_error()}"
+                    f"Failed to retrieve MT5 instruments: {mt5.last_error()}"
                 )
 
         total_ativos = len(ativos)
-        print(CIANO + f"✓ {total_ativos} ativos identificados")
+        print(CIANO + f"✓ {total_ativos} instruments identified")
         print()
         print(AZUL + "═" * 80)
-        print(AZUL + " INICIO DA EXTRACAO ")
+        print(AZUL + " EXTRACTION STARTED ")
         print(AZUL + "═" * 80)
 
         for indice, info in enumerate(ativos, start=1):
@@ -602,7 +602,7 @@ def main():
             try:
                 if not mt5.symbol_select(symbol, True):
                     erros += 1
-                    print(AMARELO + f"   ⚠ Nao foi possivel selecionar: {mt5.last_error()}")
+                    print(AMARELO + f"   ⚠ Unable to select instrument: {mt5.last_error()}")
                     continue
 
                 gravar_metadados_ativo(cursor, info)
@@ -613,7 +613,7 @@ def main():
 
                 if rates is None:
                     erros += 1
-                    print(AMARELO + f"   ⚠ MT5 nao retornou historico: {mt5.last_error()}")
+                    print(AMARELO + f"   ⚠ MT5 returned no history: {mt5.last_error()}")
                     conn.rollback()
                     continue
 
@@ -639,21 +639,21 @@ def main():
                 primeiro = resultado["primeiro"].strftime("%H:%M:%S UTC")
                 ultimo = resultado["ultimo"].strftime("%H:%M:%S UTC")
 
-                print(CIANO + f"   ✓ Candles encontrados : {resultado['encontrados']:>6}")
-                print(CIANO + f"   ✓ Novos no banco      : {resultado['inseridos']:>6}")
+                print(CIANO + f"   ✓ Candles retrieved : {resultado['encontrados']:>6}")
+                print(CIANO + f"   ✓ New records stored      : {resultado['inseridos']:>6}")
                 if resultado["rejeitados"]:
-                    print(AMARELO + f"   ⚠ Candles rejeitados  : {resultado['rejeitados']:>6}")
+                    print(AMARELO + f"   ⚠ Rejected candles  : {resultado['rejeitados']:>6}")
                 if resultado["conflitos_banco"]:
-                    print(AMARELO + f"   ⚠ Conflitos com banco : {resultado['conflitos_banco']:>6}")
-                print(BRANCO + f"   │ Horario UTC         : {primeiro} -> {ultimo}")
-                print(BRANCO + f"   │ Maxima              : {resultado['maxima']}")
-                print(BRANCO + f"   │ Minima              : {resultado['minima']}")
+                    print(AMARELO + f"   ⚠ Database conflicts : {resultado['conflitos_banco']:>6}")
+                print(BRANCO + f"   │ UTC time         : {primeiro} -> {ultimo}")
+                print(BRANCO + f"   │ High              : {resultado['maxima']}")
+                print(BRANCO + f"   │ Low              : {resultado['minima']}")
                 print(CIANO + "   └────────────────────────────────────────────────────")
 
             except Exception as erro_ativo:
                 conn.rollback()
                 erros += 1
-                print(VERMELHO + f"   ✗ ERRO NO ATIVO {symbol}: {erro_ativo}")
+                print(VERMELHO + f"   ✗ INSTRUMENT ERROR {symbol}: {erro_ativo}")
 
             time.sleep(PAUSA_ATIVO)
 
@@ -676,12 +676,12 @@ def main():
         print(CIANO + f"  SQLite file     : {db_path}")
 
         if erros:
-            print(AMARELO + "⚠ Execucao concluida com erros em um ou mais ativos.")
+            print(AMARELO + "⚠ Execution completed with instrument errors.")
         else:
-            print(VERDE + "✓ Extracao finalizada sem erros por ativo.")
+            print(VERDE + "✓ Extraction completed without instrument errors.")
 
     except KeyboardInterrupt:
-        print(AMARELO + "\n⚠ Execucao interrompida pelo usuario. Dados ja confirmados foram preservados.")
+        print(AMARELO + "\n⚠ Execution interrupted. Previously committed data has been preserved.")
         if conn:
             # Each completed symbol is committed independently. Roll back only
             # the current in-flight symbol instead of publishing a partial batch.
@@ -689,24 +689,24 @@ def main():
         return 130
 
     except Exception as erro:
-        print(VERMELHO + f"\n✗ ERRO FATAL: {erro}")
+        print(VERMELHO + f"\n✗ FATAL ERROR: {erro}")
         return 1
 
     finally:
         if conn is not None:
             conn.close()
-            print(CIANO + "✓ Conexao SQLite encerrada")
+            print(CIANO + "✓ SQLite connection closed")
 
         if mt5_inicializado:
             mt5.shutdown()
-            print(CIANO + "✓ MetaTrader 5 encerrado")
+            print(CIANO + "✓ MetaTrader 5 connection closed")
 
     if not args.no_open_db and db_path.exists():
         abrir_db_browser(db_path)
 
     print()
     print(AZUL + "═" * 80)
-    print(AZUL + " GEO_TRADE | PROCESSO FINALIZADO ")
+    print(AZUL + " GEO_TRADE | PROCESS COMPLETED ")
     print(AZUL + "═" * 80)
     return 1 if erros else 0
 
