@@ -5,13 +5,12 @@ Run with:
 """
 from __future__ import annotations
 
-import hmac
 import os
 import threading
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 
 from src.mt5_session import initialize_session
@@ -30,16 +29,6 @@ app = FastAPI(
 _MT5_LOCK = threading.RLock()
 _DEFAULT_TERMINAL = r"C:\Program Files\MetaTrader 5\terminal64.exe"
 
-
-def _authorize(x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> None:
-    expected = os.getenv("GEO_TRADE_API_KEY", "")
-    if not expected:
-        raise HTTPException(
-            status_code=503,
-            detail="API authentication is not configured. Set GEO_TRADE_API_KEY.",
-        )
-    if not x_api_key or not hmac.compare_digest(x_api_key, expected):
-        raise HTTPException(status_code=401, detail="Invalid or missing API key.")
 
 
 def _open_mt5():
@@ -125,8 +114,6 @@ def branded_docs() -> HTMLResponse:
       <article class="pane">
         <div class="pane-head"><span class="pane-title">QUERY EDITOR</span><span class="status">REQUEST</span></div>
         <div class="pane-body">
-          <label for="apiKey">API KEY · X-API-KEY</label>
-          <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your local API key">
           <label for="query">QUERY · GRAPHQL-STYLE SYNTAX</label>
           <textarea id="query" spellcheck="false" autocapitalize="off">query {
   status
@@ -184,15 +171,13 @@ def branded_docs() -> HTMLResponse:
       return requests;
     }
     async function execute() {
-      const key=$('apiKey').value.trim();
-      if (!key) { setStatus('API KEY REQUIRED',true); $('result').textContent='Enter your API key in the field above.'; $('result').classList.add('error'); return; }
       let requests;
       try { requests=parseQuery($('query').value); } catch(e) { setStatus('QUERY ERROR',true); $('result').textContent=e.message; $('result').classList.add('error'); return; }
       $('execute').disabled=true; setStatus('EXECUTING…'); $('result').classList.remove('empty','error'); $('result').textContent='Executing request…';
       const output={};
       try {
         for (const [name,path] of requests) {
-          const response=await fetch(path,{headers:{'X-API-Key':key}});
+          const response=await fetch(path);
           const data=await response.json().catch(()=>({detail:'The server returned a non-JSON response.'}));
           if (!response.ok) throw new Error(name+' · HTTP '+response.status+' · '+(data.detail||response.statusText));
           output[name]=data;
@@ -251,13 +236,13 @@ def _serialize_time(value: Any) -> str | None:
         return None
 
 
-@app.get("/health", dependencies=[Depends(_authorize)])
+@app.get("/health")
 def health() -> dict[str, str]:
     """API process health; does not imply that the MT5 terminal is connected."""
     return {"status": "ok", "service": "geotrade-api"}
 
 
-@app.get("/api/v1/mt5/status", dependencies=[Depends(_authorize)])
+@app.get("/api/v1/mt5/status")
 def mt5_status() -> dict[str, Any]:
     with _MT5_LOCK:
         mt5 = _open_mt5()
@@ -281,7 +266,7 @@ def mt5_status() -> dict[str, Any]:
             mt5.shutdown()
 
 
-@app.get("/api/v1/mt5/account", dependencies=[Depends(_authorize)])
+@app.get("/api/v1/mt5/account")
 def mt5_account() -> dict[str, Any]:
     with _MT5_LOCK:
         mt5 = _open_mt5()
@@ -310,7 +295,7 @@ def mt5_account() -> dict[str, Any]:
             mt5.shutdown()
 
 
-@app.get("/api/v1/mt5/symbols", dependencies=[Depends(_authorize)])
+@app.get("/api/v1/mt5/symbols")
 def mt5_symbols(
     search: str | None = Query(default=None, min_length=1, max_length=64),
     limit: int = Query(default=500, ge=1, le=5000),
@@ -348,7 +333,7 @@ def mt5_symbols(
             mt5.shutdown()
 
 
-@app.get("/api/v1/mt5/tick/{symbol}", dependencies=[Depends(_authorize)])
+@app.get("/api/v1/mt5/tick/{symbol}")
 def mt5_tick(symbol: str) -> dict[str, Any]:
     with _MT5_LOCK:
         mt5 = _open_mt5()
