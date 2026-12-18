@@ -94,6 +94,9 @@ def branded_docs() -> HTMLResponse:
     .tok-key { color:#60E6FF; font-weight:700; }.tok-fn { color:#70E6A0; }.tok-string { color:#D6A8FF; }.tok-number { color:#FFCA7A; }
     input { width:100%; height:39px; padding:0 11px; border:1px solid rgba(96,230,255,.27); border-radius:7px; background:#02060B; color:#F4FBFF; outline:none; font:13px Consolas,Monaco,monospace; }
     .actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .editor-actions,.response-actions { flex-shrink:0; }
+    .response-actions { padding:0 0 2px; }
+    .response-actions button,.editor-actions button { min-height:36px; }
     button { border:1px solid rgba(96,230,255,.28); border-radius:6px; padding:9px 13px; color:#DFF8FF; background:#102236; font-size:11px; font-weight:700; letter-spacing:.6px; cursor:pointer; }
     button:hover { border-color:var(--cyan); background:#12314A; }
     button.primary { color:#03101A; background:linear-gradient(100deg,#60E6FF,#079BFF); border:0; }
@@ -139,7 +142,7 @@ def branded_docs() -> HTMLResponse:
   tick(symbol: "EURUSD")
   candles(symbol: "EURUSD", timeframe: "H1", limit: 300)
 }</textarea></div>
-          <div class="actions">
+          <div class="actions editor-actions">
             <button class="primary" id="execute">▶ EXECUTE</button>
             <button id="sample">LOAD SAMPLE</button>
             <button id="clear">CLEAR</button>
@@ -150,13 +153,13 @@ def branded_docs() -> HTMLResponse:
       <article class="pane">
         <div class="pane-head"><span class="pane-title">RESPONSE</span><span class="status" id="responseMeta">JSON</span></div>
         <div class="pane-body">
-          <pre class="result empty" id="result">Your query response will appear here.</pre>
-          <section class="viz" id="viz"><div class="viz-tabs"><button id="chartTab" class="active">CANDLE CHART</button><button id="tableTab">OHLCV TABLE</button></div><canvas id="candleChart" width="1000" height="320"></canvas><div class="table-wrap" id="tableWrap"></div></section>
-          <div class="actions">
+          <div class="actions response-actions">
             <button id="exportJson" disabled>EXPORT JSON</button>
             <button id="exportCsv" disabled>EXPORT CSV</button>
             <button id="copy" disabled>COPY RESULT</button>
           </div>
+          <pre class="result empty" id="result">Your query response will appear here.</pre>
+          <section class="viz" id="viz"><div class="viz-tabs"><button id="chartTab" class="active">CANDLE CHART</button><button id="tableTab">OHLCV TABLE</button></div><canvas id="candleChart" width="1000" height="320"></canvas><div class="table-wrap" id="tableWrap"></div></section>
           <div class="footer">READ-ONLY DATA · SOURCE: CONNECTED METATRADER 5 BROKER</div>
         </div>
       </article>
