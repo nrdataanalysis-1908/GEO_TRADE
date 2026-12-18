@@ -32,6 +32,8 @@ except ImportError:  # MT5 is only needed by the live terminal entry point.
 
 from colorama import Fore, init
 
+from src.terminal_ui import completed, instrument, progress, section
+
 
 # ============================================================
 # IDENTIDADE E CONFIGURATION
@@ -523,10 +525,7 @@ def main():
     db_path = Path(args.db_path).expanduser().resolve()
 
     print()
-    print(AZUL + "╔" + "═" * 78 + "╗")
-    print(AZUL + "║" + " GEO_TRADE | M1 HISTORICAL INGESTION ".center(78) + "║")
-    print(AZUL + "╚" + "═" * 78 + "╝")
-    print(CIANO + "  Developed by Nadison Roberto | NR TECH | © 2026")
+    section("GEO_TRADE | M1 HISTORICAL INGESTION", "MARKET INTELLIGENCE  •  NR TECH  •  DEVELOPED BY NADISON ROBERTO")
     print()
     print(AZUL + "▸ CONFIGURATION")
     print(CIANO + f"  Local date           : {data_alvo:%Y-%m-%d}")
@@ -585,19 +584,15 @@ def main():
         total_ativos = len(ativos)
         print(CIANO + f"✓ {total_ativos} instruments identified")
         print()
-        print(AZUL + "═" * 80)
-        print(AZUL + " EXTRACTION STARTED ")
-        print(AZUL + "═" * 80)
+        section("EXTRACTION ENGINE", f"UNIVERSE {total_ativos:,} INSTRUMENTS  |  M1  |  {data_alvo:%Y-%m-%d}")
 
         candles_encontrados_total = 0
         intervalo_progresso = max(1, total_ativos // 50)
+        started_at = time.monotonic()
 
         def report_progress(indice):
             if indice % intervalo_progresso == 0 or indice == total_ativos:
-                percentual = indice / max(1, total_ativos) * 100
-                print(AZUL + f"PROGRESS {indice:,}/{total_ativos:,} ({percentual:.1f}%) | "
-                             f"data: {com_dados:,} instruments | "
-                             f"candles: {candles_encontrados_total:,} | errors: {erros:,}")
+                progress(indice, total_ativos, com_dados, candles_encontrados_total, novos_candles, erros, started_at)
 
         print(CIANO + f"Universe loaded: {total_ativos:,} instruments | timeframe: M1 | date: {data_alvo:%Y-%m-%d}")
         print(CIANO + "Instruments without available history are omitted.")
@@ -649,10 +644,7 @@ def main():
                 primeiro = resultado["primeiro"].strftime("%H:%M:%S UTC")
                 ultimo = resultado["ultimo"].strftime("%H:%M:%S UTC")
 
-                print(CIANO + f"✓ [{indice:,}/{total_ativos:,}] {symbol:<16} | "
-                             f"{resultado['encontrados']:,} candles | "
-                             f"{resultado['inseridos']:,} new | "
-                             f"accumulated: {candles_encontrados_total:,}")
+                instrument(indice, total_ativos, symbol, TIMEFRAME_NOME, f"{data_alvo:%Y-%m-%d}", resultado["encontrados"], resultado["inseridos"], candles_encontrados_total)
                 if resultado["rejeitados"]:
                     print(AMARELO + f"   ⚠ Rejected candles  : {resultado['rejeitados']:>6}")
                 if resultado["conflitos_banco"]:
@@ -674,19 +666,17 @@ def main():
         total_banco, ativos_banco = mostrar_validacao(conn, data_alvo)
 
         duracao = time.time() - inicio_execucao
-        print()
-        print(AZUL + "═" * 80)
-        print(AZUL + " EXECUTION SUMMARY ")
-        print(AZUL + "═" * 80)
-        print(CIANO + f"  Instruments processed : {processados}")
-        print(CIANO + f"  Instruments with data : {com_dados}")
-        print(CIANO + f"  Candles retrieved     : {candles_encontrados_total:,}")
-        print(VERMELHO + f"  Instrument errors     : {erros}")
-        print(CIANO + f"  New candles             : {novos_candles:,}")
-        print(CIANO + f"  Candles in database   : {total_banco:,}")
-        print(CIANO + f"  Instruments in database : {ativos_banco}")
-        print(CIANO + f"  Elapsed time             : {duracao:.1f} seconds")
-        print(CIANO + f"  SQLite file              : {db_path}")
+        completed("M1 EXECUTION SUMMARY", [
+            ("Instruments processed", f"{processados:,}"),
+            ("Instruments with data", f"{com_dados:,}"),
+            ("Candles retrieved", f"{candles_encontrados_total:,}"),
+            ("New candles", f"{novos_candles:,}"),
+            ("Instrument errors", f"{erros:,}"),
+            ("Candles in database", f"{total_banco:,}"),
+            ("Instruments in database", f"{ativos_banco:,}"),
+            ("Elapsed time", f"{duracao:.1f} seconds"),
+            ("SQLite database", db_path),
+        ], success=erros == 0)
 
         if erros:
             print(AMARELO + "⚠ Execution completed with instrument errors.")
