@@ -18,6 +18,7 @@ import pandas as pd
 from colorama import Fore, init
 
 from src.terminal_ui import completed, instrument, progress, section
+from src.mt5_session import MT5ConnectionLost, call_with_reconnect, initialize_session
 
 init(autoreset=True)
 BLUE, CYAN, YELLOW, RED = Fore.LIGHTBLUE_EX, Fore.LIGHTCYAN_EX, Fore.LIGHTCYAN_EX, Fore.LIGHTRED_EX
@@ -190,12 +191,29 @@ def validate_rates(rates):
     return clean.reset_index(drop=True), len(rates) - len(clean)
 
 
-def collect_symbol(symbol, start, end):
-    if not mt5.symbol_select(symbol, True):
-        return None, 0, f"symbol_select: {mt5.last_error()}"
-    rates = mt5.copy_rates_range(symbol, TIMEFRAME, start - timedelta(hours=WARMUP_HOURS), end)
+def _is_ipc_failure():
+    try:
+        return int(mt5.last_error()[0]) in {-10004, -10003, -10002}
+    except (TypeError, ValueError, IndexError):
+        return False
+
+
+def collect_symbol(symbol, start, end, terminal_path=DEFAULT_TERMINAL):
+    def fetch_rates():
+        if not mt5.symbol_select(symbol, True):
+            if _is_ipc_failure():
+                raise MT5ConnectionLost(f"symbol_select IPC failure: {mt5.last_error()}")
+            return None
+        result = mt5.copy_rates_range(
+            symbol, TIMEFRAME, start - timedelta(hours=WARMUP_HOURS), end
+        )
+        if result is None and _is_ipc_failure():
+            raise MT5ConnectionLost(f"copy_rates_range IPC failure: {mt5.last_error()}")
+        return result
+
+    rates = call_with_reconnect(mt5, terminal_path, fetch_rates)
     if rates is None:
-        return None, 0, f"copy_rates_range: {mt5.last_error()}"
+        return None, 0, f"MT5 returned no rates: {mt5.last_error()}"
     if len(rates) == 0:
         return None, 0, None
     clean, rejected = validate_rates(pd.DataFrame(rates))
@@ -241,12 +259,12 @@ def main():
     args.output_dir.mkdir(parents=True, exist_ok=True)
     output = args.output_dir / (
         f"GEO_TRADE_MARKET_H1_DAY_{args.date.replace('-', '')}_"
-        f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
+        f"{args.date.replace('-', '')}.csv")
     connected = False
     frames, stats = [], {"with_data": 0, "without_data": 0, "errors": 0, "rejected": 0}
     try:
-        if not mt5.initialize(path=args.terminal_path, timeout=120000):
-            raise RuntimeError(f"MT5 initialize failed: {mt5.last_error()}")
+        if not initialize_session(mt5, args.terminal_path):
+            raise RuntimeError(f"MT5 initialization/session verification failed: {mt5.last_error()}")
         connected = True
         account = mt5.account_info()
         if account is None:
@@ -266,7 +284,7 @@ def main():
         started_at = time.monotonic()
         for i, symbol in enumerate(symbols, 1):
             try:
-                frame, rejected, error = collect_symbol(symbol, start, end)
+                frame, rejected, error = collect_symbol(symbol, start, end, args.terminal_path)
                 stats["rejected"] += rejected
                 if error:
                     stats["errors"] += 1
@@ -279,6 +297,8 @@ def main():
                     candle_count = len(frame)
                     total_candles += candle_count
                     instrument(i, len(symbols), symbol, "H1", args.date, candle_count, candle_count, total_candles)
+            except MT5ConnectionLost:
+                raise
             except Exception as exc:
                 stats["errors"] += 1
                 print(RED + f"✗ [{i:,}/{len(symbols):,}] {symbol}: {exc}")
