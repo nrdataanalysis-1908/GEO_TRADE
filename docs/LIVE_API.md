@@ -40,7 +40,7 @@ All endpoints are unauthenticated and intended for local access only.
 | GET | `/api/v1/mt5/status` | Terminal connection and authentication state |
 | GET | `/api/v1/mt5/account` | Account metrics |
 | GET | `/api/v1/mt5/symbols` | Available instruments; supports `search` and `limit` |
-| GET | `/api/v1/mt5/tick/{symbol}` | Latest bid, ask, last, volume and quote timestamp |
+| GET | `/api/v1/mt5/tick/{symbol}` | Latest bid, ask, last, volume and quote timestamp |\n| GET | `/api/v1/mt5/candles/{symbol}` | Broker OHLCV history; supports timeframe and limit |
 
 Example request:
 
@@ -67,6 +67,7 @@ query {
   account
   symbols(limit: 100, search: "EUR")
   tick(symbol: "EURUSD")
+  candles(symbol: "EURUSD", timeframe: "H1", limit: 300)
 }
 ```
 
@@ -76,5 +77,8 @@ Supported fields:
 - `account` — account metrics.
 - `symbols(limit: 100, search: "EUR")` — instrument catalog with optional limit and name filter.
 - `tick(symbol: "EURUSD")` — latest quote for one instrument.
+- `candles(symbol: "EURUSD", timeframe: "H1", limit: 300)` — OHLCV history from the connected broker. Supported timeframes: `M1`, `M5`, `M15`, `M30`, `H1`, `H4`, `D1`, `W1`, `MN1`; limit: 1–5000 bars.
+
+Candle records include UTC `time`, `open`, `high`, `low`, `close`, `tick_volume`, `spread`, and `real_volume`. The console renders candle results as a chart or OHLCV table and includes them in CSV/JSON exports. History availability depends on the connected broker and MT5 terminal history settings; this is not universal market coverage.
 
 The console sends requests directly to the local API without an API key. Keep the server bound to `127.0.0.1`.
