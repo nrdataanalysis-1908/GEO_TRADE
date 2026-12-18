@@ -63,7 +63,7 @@ def _open_mt5():
 @app.get("/docs", include_in_schema=False)
 def branded_docs() -> HTMLResponse:
     """Branded interactive API reference using the GEO_TRADE visual identity."""
-    html = """<!DOCTYPE html>
+    html = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
