@@ -37,18 +37,8 @@ def _line(char: str = "─", width: int = 76) -> str:
 
 
 def _logo() -> None:
-    globe = [
-        "                 .────────────.",
-        "             .─'   ╭────────╮   '─.",
-        "          .─'      /  ╭──╮  \\\\      '─.",
-        "        .'        |  /    \\\\  |        '.",
-        "       /      ────|─|      |─|────      \\\\",
-        "      |           |  \\\\    /  |           |",
-        "       \\\\          \\\\  ╰──╯  /           /",
-        "        '.          '──────'          .'",
-        "          '─.____________________.─'"
-    ]    print(C + "\n".join(globe))
-    print()
+    print(C + "       ◉")
+    print() 
     print(C + "  MARKET INTELLIGENCE")
     print(W + "  GEO_TRADE")
     print(DIM + "  FINANCIAL DATA & QUANTITATIVE ANALYTICS")
