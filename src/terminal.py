@@ -18,7 +18,7 @@ init(autoreset=True)
 C = Fore.LIGHTCYAN_EX
 B = Fore.LIGHTBLUE_EX
 G = Fore.LIGHTGREEN_EX
-Y = Fore.LIGHTYELLOW_EX
+Y = Fore.LIGHTCYAN_EX
 R = Fore.LIGHTRED_EX
 W = Fore.LIGHTWHITE_EX
 DIM = Style.DIM
@@ -67,7 +67,7 @@ def _header(section: str = "COMMAND CENTER") -> None:
 
 
 def _pause() -> None:
-    input(W + "\n  Pressione ENTER para retornar ao menu...")
+    input(W + "\n  Press ENTER to return to the menu...")
 
 
 def _history_read() -> list[dict]:
@@ -121,9 +121,9 @@ def _run_workflow(label: str, module: str, selected_date: str, extra: tuple[str,
 def _ingestion() -> None:
     _header("GLOBAL HISTORICAL INGESTION")
     default = _default_date()
-    print(W + "  Uma única seleção operacional: data da extração.")
-    print(DIM + "  ENTER utiliza D-1 (dia civil anterior em Brasília).")
-    print(Y + "  O universo de instrumentos será obtido diretamente do MT5.")
+    print(W + "  Single operational input: extraction date.")
+    print(DIM + "  Press ENTER to use D-1 (the previous calendar day in Brasilia).")
+    print(Y + "  The instrument universe is retrieved directly from MetaTrader 5.")
     print()
     raw = input(C + f"  Data [YYYY-MM-DD] [{default.isoformat()}]: " + W).strip()
     if not raw:
@@ -132,19 +132,19 @@ def _ingestion() -> None:
         try:
             selected = _valid_date(raw).isoformat()
         except ValueError:
-            print(R + "\n  Data inválida. Utilize YYYY-MM-DD.")
+            print(R + "\n  Invalid date. Use YYYY-MM-DD.")
             _pause()
             return
 
     print()
     print(B + _line())
-    print(C + f"  DATA SELECIONADA: {selected}")
-    print(W + "  H1: janela civil em UTC.")
-    print(W + "  M1: janela civil em America/Sao_Paulo (Brasília).")
-    print(Y + "  Os dois motores serão executados em sequência.")
+    print(C + f"  SELECTED DATE: {selected}")
+    print(W + "  H1: one-hour candles; calendar-day window in UTC.")
+    print(W + "  M1: one-minute candles; calendar-day window in Brasilia time.")
+    print(Y + "  Both ingestion workflows will run sequentially.")
     print(B + _line())
-    if input(Y + "\n  Iniciar ingestão H1 + M1? [S/n]: " + W).strip().lower() not in ("", "s", "sim"):
-        print(Y + "\n  Operação cancelada.")
+    if input(Y + "\n  Start H1 + M1 ingestion? [S/n]: " + W).strip().lower() not in ("", "s", "sim"):
+        print(Y + "\n  Operation cancelled.")
         _pause()
         return
 
@@ -305,7 +305,7 @@ def run_terminal() -> int:
         print(B + _line("─"))
         choice = input(W + "  Select an option > " + C).strip()
         if choice == "0":
-            print(C + "\n  GEO_TRADE terminal encerrado.")
+            print(C + "\n  GEO_TRADE terminal closed.")
             return 0
         action = actions.get(choice)
         if action:
@@ -315,5 +315,5 @@ def run_terminal() -> int:
                 print(Y + "\n  Operação interrompida pelo usuário.")
                 time.sleep(0.5)
         else:
-            print(R + "\n  Opção inválida.")
+            print(R + "\n  Invalid option.")
             time.sleep(0.8)
