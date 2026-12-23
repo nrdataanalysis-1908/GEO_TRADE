@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 
 from src.mt5_session import initialize_session
 
@@ -29,6 +29,24 @@ app = FastAPI(
 
 _MT5_LOCK = threading.RLock()
 _DEFAULT_TERMINAL = r"C:\Program Files\MetaTrader 5\terminal64.exe"
+
+_FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="globe" x1="12%" y1="8%" x2="88%" y2="92%">
+      <stop offset="0" stop-color="#8BEAFF"/>
+      <stop offset="0.48" stop-color="#168BFF"/>
+      <stop offset="1" stop-color="#0750C8"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="28" fill="#061321" stroke="#60E6FF" stroke-width="1.5"/>
+  <circle cx="32" cy="32" r="23" fill="url(#globe)"/>
+  <path d="M9 32h46M32 9c-8 7-12 15-12 23s4 16 12 23m0-46c8 7 12 15 12 23s-4 16-12 23M13 21h38M13 43h38" fill="none" stroke="#DDF8FF" stroke-opacity=".8" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M18 16c8-6 18-8 27-4" fill="none" stroke="url(#shine)" stroke-width="3" stroke-linecap="round"/>
+</svg>"""
 
 
 def _authorize(x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> None:
@@ -60,6 +78,12 @@ def _open_mt5():
     return mt5
 
 
+@app.get("/favicon.svg", include_in_schema=False)
+def favicon() -> Response:
+    """Compact blue globe favicon for the browser tab."""
+    return Response(content=_FAVICON_SVG, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/docs", include_in_schema=False)
 def branded_docs() -> HTMLResponse:
     """Branded interactive API reference using the GEO_TRADE visual identity."""
@@ -70,7 +94,7 @@ def branded_docs() -> HTMLResponse:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#05080D">
   <title>GEO_TRADE | API Console</title>
-  <link rel="icon" type="image/svg+xml" href="https://raw.githubusercontent.com/nrdataanalysis-1908/GEO_TRADE/feature/geotrade-live-api/docs/assets/geotrade-hero.svg">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
   <style>
     :root { color-scheme: dark; --bg:#05080D; --panel:#0A111B; --panel2:#0D1926; --cyan:#60E6FF; --blue:#079BFF; --line:rgba(96,230,255,.22); --muted:#91A9B9; }
