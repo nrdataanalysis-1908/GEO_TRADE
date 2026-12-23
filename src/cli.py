@@ -9,12 +9,15 @@ __version__ = "0.1.0"
 _HELP = """GEO_TRADE command-line interface
 
 Usage:
+  geotrade                 Open the interactive terminal.
+  geotrade menu             Open the interactive terminal.
   geotrade --version
   geotrade --help
   geotrade h1 [H1 ingestion options]
   geotrade m1 [M1 ingestion options]
 
 Commands:
+  menu  Open the GEO_TRADE interactive command center.
   h1    Run the H1 feature-engineering and CSV ingestion workflow.
   m1    Run the M1 historical-candle and SQLite ingestion workflow.
 
@@ -23,10 +26,14 @@ Run 'geotrade h1 --help' or 'geotrade m1 --help' for workflow options.
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Dispatch to the existing H1 or M1 workflow without changing its CLI."""
+    """Dispatch to the interactive terminal or existing H1/M1 workflows."""
     arguments = list(sys.argv[1:] if argv is None else argv)
 
-    if not arguments or arguments[0] in {"-h", "--help"}:
+    if not arguments or arguments[0] == "menu":
+        from src.terminal import run_terminal
+        return int(run_terminal())
+
+    if arguments[0] in {"-h", "--help"}:
         print(_HELP)
         return 0
 
@@ -41,7 +48,6 @@ def main(argv: list[str] | None = None) -> int:
         print(_HELP)
         return 2
 
-    # Preserve the established workflow argument parsers and their behavior.
     original_argv = sys.argv
     try:
         sys.argv = [f"{original_argv[0]} {command}", *arguments]
@@ -49,7 +55,8 @@ def main(argv: list[str] | None = None) -> int:
             from src.ingestion.market_ingestion import main as workflow_main
         else:
             from src.ingestion.trade2_geo_trade_v2 import main as workflow_main
-        return int(workflow_main())
+        result = workflow_main()
+        return 0 if result is None else int(result)
     finally:
         sys.argv = original_argv
 

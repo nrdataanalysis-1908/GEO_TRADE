@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import os
 import tempfile
+import time
 import re
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -16,8 +17,11 @@ import numpy as np
 import pandas as pd
 from colorama import Fore, init
 
+from src.terminal_ui import completed, instrument, progress, section
+from src.mt5_session import MT5ConnectionLost, call_with_reconnect, initialize_session
+
 init(autoreset=True)
-BLUE, CYAN, YELLOW, RED = Fore.LIGHTBLUE_EX, Fore.LIGHTCYAN_EX, Fore.LIGHTYELLOW_EX, Fore.LIGHTRED_EX
+BLUE, CYAN, YELLOW, RED = Fore.LIGHTBLUE_EX, Fore.LIGHTCYAN_EX, Fore.LIGHTCYAN_EX, Fore.LIGHTRED_EX
 TIMEFRAME = getattr(mt5, "TIMEFRAME_H1", None)
 TIMEFRAME_NAME = "H1"
 WARMUP_HOURS = 60
@@ -187,12 +191,29 @@ def validate_rates(rates):
     return clean.reset_index(drop=True), len(rates) - len(clean)
 
 
-def collect_symbol(symbol, start, end):
-    if not mt5.symbol_select(symbol, True):
-        return None, 0, f"symbol_select: {mt5.last_error()}"
-    rates = mt5.copy_rates_range(symbol, TIMEFRAME, start - timedelta(hours=WARMUP_HOURS), end)
+def _is_ipc_failure():
+    try:
+        return int(mt5.last_error()[0]) in {-10004, -10003, -10002}
+    except (TypeError, ValueError, IndexError):
+        return False
+
+
+def collect_symbol(symbol, start, end, terminal_path=DEFAULT_TERMINAL):
+    def fetch_rates():
+        if not mt5.symbol_select(symbol, True):
+            if _is_ipc_failure():
+                raise MT5ConnectionLost(f"symbol_select IPC failure: {mt5.last_error()}")
+            return None
+        result = mt5.copy_rates_range(
+            symbol, TIMEFRAME, start - timedelta(hours=WARMUP_HOURS), end
+        )
+        if result is None and _is_ipc_failure():
+            raise MT5ConnectionLost(f"copy_rates_range IPC failure: {mt5.last_error()}")
+        return result
+
+    rates = call_with_reconnect(mt5, terminal_path, fetch_rates)
     if rates is None:
-        return None, 0, f"copy_rates_range: {mt5.last_error()}"
+        return None, 0, f"MT5 returned no rates: {mt5.last_error()}"
     if len(rates) == 0:
         return None, 0, None
     clean, rejected = validate_rates(pd.DataFrame(rates))
@@ -226,7 +247,7 @@ def _write_csv_atomically(frame, destination, columns):
 
 def main():
     args = parse_args()
-    print(CYAN + "GEO_TRADE | Desenvolvido por Nadison Roberto | NR TECH | © 2026")
+    section("GEO_TRADE | H1 HISTORICAL INGESTION", "MARKET INTELLIGENCE  •  NR TECH  •  DEVELOPED BY NADISON ROBERTO")
     if mt5 is None:
         print(RED + "MetaTrader5 package is required for live H1 ingestion.")
         return 2
@@ -237,18 +258,17 @@ def main():
         return 2
     args.output_dir.mkdir(parents=True, exist_ok=True)
     output = args.output_dir / (
-        f"GEO_TRADE_MARKET_H1_DAY_{args.date.replace('-', '')}_"
-        f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
+        f"GEO_TRADE_MARKET_H1_DAY_{args.date.replace('-', '')}.csv")
     connected = False
     frames, stats = [], {"with_data": 0, "without_data": 0, "errors": 0, "rejected": 0}
     try:
-        if not mt5.initialize(path=args.terminal_path, timeout=120000):
-            raise RuntimeError(f"MT5 initialize failed: {mt5.last_error()}")
+        if not initialize_session(mt5, args.terminal_path):
+            raise RuntimeError(f"MT5 initialization/session verification failed: {mt5.last_error()}")
         connected = True
         account = mt5.account_info()
         if account is None:
             raise RuntimeError(f"No authenticated MT5 account: {mt5.last_error()}")
-        print(CYAN + f"Connected | account={account.login} | server={account.server}")
+        print(Fore.LIGHTGREEN_EX + "  ✓ MetaTrader 5 connection established.")
         if args.symbols:
             symbols = args.symbols
         else:
@@ -256,23 +276,33 @@ def main():
             if found is None:
                 raise RuntimeError(f"symbols_get failed: {mt5.last_error()}")
             symbols = [item.name for item in found]
+        total_candles = 0
+        progress_interval = max(1, len(symbols) // 50)
+        section("EXTRACTION ENGINE", f"UNIVERSE {len(symbols):,} INSTRUMENTS  |  H1  |  {args.date}")
+        print(CYAN + "  Scanning available history. Instruments without data are suppressed.")
+        started_at = time.monotonic()
         for i, symbol in enumerate(symbols, 1):
             try:
-                frame, rejected, error = collect_symbol(symbol, start, end)
+                frame, rejected, error = collect_symbol(symbol, start, end, args.terminal_path)
                 stats["rejected"] += rejected
                 if error:
                     stats["errors"] += 1
-                    print(RED + f"✗ [{i}/{len(symbols)}] {symbol}: {error}")
+                    print(RED + f"✗ [{i:,}/{len(symbols):,}] {symbol}: {error}")
                 elif frame is None:
                     stats["without_data"] += 1
-                    print(YELLOW + f"— [{i}/{len(symbols)}] {symbol}: no data")
                 else:
                     frames.append(frame)
                     stats["with_data"] += 1
-                    print(CYAN + f"✓ [{i}/{len(symbols)}] {symbol}: {len(frame)} candles")
+                    candle_count = len(frame)
+                    total_candles += candle_count
+                    instrument(i, len(symbols), symbol, "H1", args.date, candle_count, candle_count, total_candles)
+            except MT5ConnectionLost:
+                raise
             except Exception as exc:
                 stats["errors"] += 1
-                print(RED + f"✗ {symbol}: {exc}")
+                print(RED + f"✗ [{i:,}/{len(symbols):,}] {symbol}: {exc}")
+            if i % progress_interval == 0 or i == len(symbols):
+                progress(i, len(symbols), stats["with_data"], total_candles, total_candles, stats["errors"], started_at)
         if not frames:
             print(RED + "No data collected; CSV not created.")
             return 1
@@ -288,9 +318,14 @@ def main():
             "bollinger_middle", "bollinger_lower", "volatility_10", "volatility_pct",
             "hour", "day_of_week", "day_of_month", "month"]
         _write_csv_atomically(market, output, columns)
-        print(CYAN + f"Exported {len(market)} candles to {output}")
-        print(CYAN + f"Symbols with data={stats['with_data']} | without={stats['without_data']} "
-                     f"| errors={stats['errors']} | rejected rows={stats['rejected']}")
+        completed("H1 EXECUTION SUMMARY", [
+            ("Instruments with data", f"{stats['with_data']:,}"),
+            ("Candles exported", f"{len(market):,}"),
+            ("Rejected rows", f"{stats['rejected']:,}"),
+            ("Instrument errors", f"{stats['errors']:,}"),
+            ("CSV output", output),
+        ], success=stats["errors"] == 0)
+        print(CYAN + f"  Export committed: {output}")
         return 1 if stats["errors"] else 0
     except Exception as exc:
         print(RED + f"FATAL: {exc}")
