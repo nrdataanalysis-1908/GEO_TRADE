@@ -38,4 +38,6 @@ CORS is intentionally not opened to arbitrary origins. A server-side proxy avoid
 - Keep the API bound to `127.0.0.1` behind Cloudflare Tunnel; do not bind Uvicorn to `0.0.0.0` for this setup.
 - Keep the MT5 terminal and host machine running while the tunnel is active.
 - Rotate the key if it is disclosed. Restart the API process after changing the environment variable.
-- API-key authentication is the initial access-control layer; add rate limiting, monitoring, and a managed identity/secret rotation process before broader production use.
+- Authenticated MT5 routes enforce an in-memory fixed-window sliding log of 120 requests per API key per 60 seconds. Excess requests receive HTTP 429 and a `Retry-After` header. The limiter stores only a SHA-256 fingerprint of the configured key, not the key itself.
+- The limiter is process-local and resets when the API restarts. It is suitable as a protective baseline for a single local API process, not as a distributed quota across multiple workers or hosts.
+- Add centralized monitoring and a managed identity/secret rotation process before broader production use.
