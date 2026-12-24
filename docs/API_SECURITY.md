@@ -19,7 +19,7 @@ The server reads `GEO_TRADE_API_KEY` from its environment for each protected req
 Run in the same PowerShell session that will start Uvicorn:
 
 ```powershell
-$env:GEO_TRADE_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(48))"
+$env:GEO_TRADE_API_KEY = (python -c "import secrets; print(secrets.token_urlsafe(48))")
 Set-Clipboard -Value $env:GEO_TRADE_API_KEY
 Write-Host "API key generated and copied to clipboard."
 python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000
