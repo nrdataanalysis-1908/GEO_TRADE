@@ -5,9 +5,12 @@ Run with:
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import secrets
 import threading
+import time
+from collections import deque
 from datetime import datetime, timezone
 from typing import Any
 
@@ -28,6 +31,10 @@ app = FastAPI(
 )
 
 _MT5_LOCK = threading.RLock()
+_RATE_LIMIT_LOCK = threading.Lock()
+_RATE_LIMIT_BUCKETS: dict[str, deque[float]] = {}
+_RATE_LIMIT_REQUESTS = 120
+_RATE_LIMIT_WINDOW_SECONDS = 60.0
 _DEFAULT_TERMINAL = r"C:\Program Files\MetaTrader 5\terminal64.exe"
 
 _FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
@@ -59,6 +66,23 @@ def _require_api_key(x_api_key: str | None = Header(default=None, alias="X-API-K
             status_code=401,
             detail="Missing or invalid API key.",
         )
+
+    # Use a one-way fingerprint so the in-memory limiter never stores API keys.
+    bucket_key = hashlib.sha256(expected.encode("utf-8")).hexdigest()
+    now = time.monotonic()
+    with _RATE_LIMIT_LOCK:
+        bucket = _RATE_LIMIT_BUCKETS.setdefault(bucket_key, deque())
+        cutoff = now - _RATE_LIMIT_WINDOW_SECONDS
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+        if len(bucket) >= _RATE_LIMIT_REQUESTS:
+            retry_after = max(1, int(_RATE_LIMIT_WINDOW_SECONDS - (now - bucket[0]) + 0.999))
+            raise HTTPException(
+                status_code=429,
+                detail="Rate limit exceeded. Try again shortly.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        bucket.append(now)
 
 
 def _open_mt5():
