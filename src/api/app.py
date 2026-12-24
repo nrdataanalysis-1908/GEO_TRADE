@@ -6,11 +6,12 @@ Run with:
 from __future__ import annotations
 
 import os
+import secrets
 import threading
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import HTMLResponse, Response
 
 from src.mt5_session import initialize_session
@@ -42,6 +43,22 @@ _FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <path d="M9 32h46M32 9c-8 7-12 15-12 23s4 16 12 23m0-46c8 7 12 15 12 23s-4 16-12 23M13 21h38M13 43h38" fill="none" stroke="#DDF8FF" stroke-opacity=".8" stroke-width="1.6" stroke-linecap="round"/>
 </svg>"""
 
+
+
+
+def _require_api_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> None:
+    """Fail closed unless a sufficiently strong server-side API key is configured."""
+    expected = os.getenv("GEO_TRADE_API_KEY", "")
+    if len(expected) < 32:
+        raise HTTPException(
+            status_code=503,
+            detail="API authentication is not configured on this server.",
+        )
+    if not x_api_key or not secrets.compare_digest(x_api_key, expected):
+        raise HTTPException(
+            status_code=401,
+            detail="Missing or invalid API key.",
+        )
 
 
 def _open_mt5():
@@ -156,6 +173,8 @@ def branded_docs() -> HTMLResponse:
       <article class="pane">
         <div class="pane-head"><span class="pane-title">QUERY EDITOR</span><span class="status">REQUEST</span></div>
         <div class="pane-body">
+          <label for="apiKey">API KEY · SESSION ONLY (NOT SAVED)</label>
+          <input id="apiKey" type="password" placeholder="Paste GEO_TRADE_API_KEY" autocomplete="off" spellcheck="false">
           <label for="query">QUERY · GRAPHQL-STYLE SYNTAX</label>
           <div class="query-controls"><label>SYMBOL<input id="candleSymbol" value="EURUSD" spellcheck="false"></label><label>TIMEFRAME<select id="candleTimeframe"><option>M1</option><option>M5</option><option>M15</option><option>M30</option><option selected>H1</option><option>H4</option><option>D1</option><option>W1</option><option>MN1</option></select></label><label>BARS<select id="candleLimit"><option>100</option><option selected>300</option><option>500</option><option>1000</option><option>2000</option><option>5000</option></select></label><button id="applyCandle">APPLY CANDLE QUERY</button></div>
           <div class="editor"><pre id="highlight" aria-hidden="true"></pre><textarea id="query" spellcheck="false" autocapitalize="off" autocomplete="off">query {
@@ -242,7 +261,7 @@ def branded_docs() -> HTMLResponse:
       const output={};
       try {
         for (const [name,path] of requests) {
-          const response=await fetch(path);
+          const response=await fetch(path,{headers:{'X-API-Key':$('apiKey').value}});
           const data=await response.json().catch(()=>({detail:'The server returned a non-JSON response.'}));
           if (!response.ok) throw new Error(name+' · HTTP '+response.status+' · '+(data.detail||response.statusText));
           output[name]=data;
@@ -317,7 +336,7 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "geotrade-api"}
 
 
-@app.get("/api/v1/mt5/status")
+@app.get("/api/v1/mt5/status", dependencies=[Depends(_require_api_key)])
 def mt5_status() -> dict[str, Any]:
     with _MT5_LOCK:
         mt5 = _open_mt5()
@@ -341,7 +360,7 @@ def mt5_status() -> dict[str, Any]:
             mt5.shutdown()
 
 
-@app.get("/api/v1/mt5/account")
+@app.get("/api/v1/mt5/account", dependencies=[Depends(_require_api_key)])
 def mt5_account() -> dict[str, Any]:
     with _MT5_LOCK:
         mt5 = _open_mt5()
@@ -352,7 +371,7 @@ def mt5_account() -> dict[str, Any]:
                     status_code=503,
                     detail=f"Account information is unavailable: {mt5.last_error()}",
                 )
-            # Sensitive credentials are never returned; this local API is intentionally unauthenticated.
+            # Sensitive credentials are never returned; this endpoint requires X-API-Key.
             return {
                 "login": getattr(account, "login", None),
                 "server": getattr(account, "server", None),
@@ -370,7 +389,7 @@ def mt5_account() -> dict[str, Any]:
             mt5.shutdown()
 
 
-@app.get("/api/v1/mt5/symbols")
+@app.get("/api/v1/mt5/symbols", dependencies=[Depends(_require_api_key)])
 def mt5_symbols(
     search: str | None = Query(default=None, min_length=1, max_length=64),
     limit: int = Query(default=500, ge=1, le=5000),
@@ -410,7 +429,7 @@ def mt5_symbols(
 
 _TIMEFRAMES = {"M1":"TIMEFRAME_M1","M5":"TIMEFRAME_M5","M15":"TIMEFRAME_M15","M30":"TIMEFRAME_M30","H1":"TIMEFRAME_H1","H4":"TIMEFRAME_H4","D1":"TIMEFRAME_D1","W1":"TIMEFRAME_W1","MN1":"TIMEFRAME_MN1"}
 
-@app.get("/api/v1/mt5/candles/{symbol}")
+@app.get("/api/v1/mt5/candles/{symbol}", dependencies=[Depends(_require_api_key)])
 def mt5_candles(symbol: str, timeframe: str = Query(default="H1", pattern="^(M1|M5|M15|M30|H1|H4|D1|W1|MN1)$"), limit: int = Query(default=300, ge=1, le=5000)) -> dict[str, Any]:
     """Return broker-provided OHLCV bars for one symbol and timeframe."""
     with _MT5_LOCK:
@@ -427,7 +446,7 @@ def mt5_candles(symbol: str, timeframe: str = Query(default="H1", pattern="^(M1|
             mt5.shutdown()
 
 
-@app.get("/api/v1/mt5/tick/{symbol}")
+@app.get("/api/v1/mt5/tick/{symbol}", dependencies=[Depends(_require_api_key)])
 def mt5_tick(symbol: str) -> dict[str, Any]:
     with _MT5_LOCK:
         mt5 = _open_mt5()
